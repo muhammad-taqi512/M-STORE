@@ -270,6 +270,96 @@ header{
 .cd-box span{display:block;font-size:1.35rem;font-weight:700;letter-spacing:-.5px;font-variant-numeric:tabular-nums}
 .cd-box small{font-size:.64rem;letter-spacing:1.4px;text-transform:uppercase;color:var(--muted);font-family:'Inter',sans-serif}
 
+/* ============ CHANNELS (NEW) ============ */
+.channels-grid{
+  display:grid;
+  grid-template-columns:repeat(auto-fill,minmax(240px,1fr));
+  gap:16px;
+}
+.channel-btn{
+  display:flex;
+  align-items:center;
+  gap:14px;
+  padding:16px 20px;
+  border-radius:18px;
+  border:1px solid var(--stroke);
+  background:linear-gradient(160deg,rgba(255,255,255,.055),rgba(255,255,255,.015));
+  transition:transform .3s cubic-bezier(.2,.8,.3,1), border-color .3s, box-shadow .3s;
+  position:relative;
+  overflow:hidden;
+}
+.channel-btn::before{
+  content:'';
+  position:absolute;inset:0;
+  background:radial-gradient(300px circle at var(--mx,50%) var(--my,50%),rgba(0,224,255,.15),transparent 65%);
+  opacity:0;transition:opacity .4s;pointer-events:none;
+}
+.channel-btn:hover::before{opacity:1}
+.channel-btn:hover{
+  transform:translateY(-4px);
+  border-color:rgba(0,224,255,.5);
+  box-shadow:0 24px 50px -26px rgba(0,224,255,.6);
+}
+.channel-btn .ch-avatar{
+  width:52px;height:52px;border-radius:50%;flex-shrink:0;
+  display:grid;place-items:center;
+  font-weight:700;font-size:1.25rem;
+  background:linear-gradient(135deg,var(--c1),var(--c2));
+  color:#05050a;
+  border:2px solid rgba(255,255,255,.15);
+  box-shadow:0 0 22px -8px rgba(0,224,255,.9);
+}
+.channel-btn .ch-avatar.alt1{background:linear-gradient(135deg,#ff2d75,#ff8a3d)}
+.channel-btn .ch-avatar.alt2{background:linear-gradient(135deg,#26ff9c,#00e0ff)}
+.channel-btn .ch-avatar.alt3{background:linear-gradient(135deg,#a855f7,#ff2d75)}
+.channel-btn .ch-avatar.alt4{background:linear-gradient(135deg,#ffd93d,#ff8a3d)}
+.channel-btn .ch-avatar.alt5{background:linear-gradient(135deg,#5b8def,#a855f7)}
+.channel-btn .ch-info{
+  flex:1;min-width:0;
+  display:flex;flex-direction:column;gap:4px;
+}
+.channel-btn .ch-name{
+  font-size:1rem;font-weight:600;letter-spacing:-.3px;
+  display:flex;align-items:center;gap:6px;
+  overflow:hidden;text-overflow:ellipsis;white-space:nowrap;
+}
+.channel-btn .ch-verified{
+  display:inline-grid;place-items:center;
+  width:15px;height:15px;border-radius:50%;
+  background:var(--c1);color:#05050a;
+  font-size:.6rem;font-weight:700;flex-shrink:0;
+}
+.channel-btn .ch-handle{
+  font-size:.82rem;color:var(--c1);font-weight:600;
+  font-family:'Inter',sans-serif;
+  overflow:hidden;text-overflow:ellipsis;white-space:nowrap;
+}
+.channel-btn .ch-arrow{
+  color:var(--muted);font-size:1.1rem;
+  transition:transform .3s, color .3s;
+  flex-shrink:0;
+}
+.channel-btn:hover .ch-arrow{
+  transform:translateX(4px);
+  color:var(--c1);
+}
+.channels-loading,.channels-empty,.channels-error{
+  grid-column:1/-1;
+  text-align:center;
+  padding:48px 20px;
+  color:var(--muted);
+  font-family:'Inter',sans-serif;
+  font-size:.95rem;
+}
+.spinner{
+  width:34px;height:34px;
+  border:3px solid var(--stroke);
+  border-top-color:var(--c1);
+  border-radius:50%;
+  animation:spin 1s linear infinite;
+  margin:0 auto 14px;
+}
+
 /* ============ CONTACT ============ */
 .contact-card{
   position:relative;overflow:hidden;
@@ -317,6 +407,7 @@ footer{border-top:1px solid var(--stroke);margin-top:40px}
   .countdown{gap:7px}
   .cd-box{min-width:56px;padding:8px 6px}
   .foot{justify-content:center;text-align:center}
+  .channels-grid{grid-template-columns:1fr}
 }
 </style>
 </head>
@@ -337,6 +428,7 @@ footer{border-top:1px solid var(--stroke);margin-top:40px}
     <div class="nav-links">
       <a href="#products">Products</a>
       <a href="#bundle">Bundle Deal</a>
+      <a href="#channels">Channels</a>
       <a href="#contact">Contact</a>
     </div>
     <a href="https://slora-slora-v1.hf.space" target="_blank" rel="noopener" class="nav-cta">Order Now</a>
@@ -453,6 +545,22 @@ footer{border-top:1px solid var(--stroke);margin-top:40px}
   </div>
 </section>
 
+<!-- ============ CHANNELS (NEW SECTION) ============ -->
+<section class="section" id="channels">
+  <div class="section-head reveal">
+    <span class="tag">Verified Channels</span>
+    <h2>Explore <em>@Channels</em></h2>
+    <p>Har channel apna @username rakhta hai — click karke unka project dekho.</p>
+  </div>
+
+  <div class="channels-grid" id="channels-grid">
+    <div class="channels-loading">
+      <div class="spinner"></div>
+      Loading channels...
+    </div>
+  </div>
+</section>
+
 <!-- CONTACT -->
 <section class="section" id="contact">
   <div class="contact-card reveal">
@@ -472,6 +580,7 @@ footer{border-top:1px solid var(--stroke);margin-top:40px}
     <div class="foot-links">
       <a href="#products">Products</a>
       <a href="#bundle">Bundle</a>
+      <a href="#channels">Channels</a>
       <a href="https://slora-slora-v1.hf.space" target="_blank" rel="noopener">Order</a>
     </div>
   </div>
@@ -529,6 +638,67 @@ function tick() {
 }
 tick();
 setInterval(tick, 1000);
+
+/* ====================================================
+   CHANNELS LOADER (NEW)
+   Fetches /channels.json → shows a button for each
+   Click → /@username opens
+   ==================================================== */
+(function loadChannels() {
+  const grid = document.getElementById('channels-grid');
+  if (!grid) return;
+
+  function escapeHtml(s) {
+    return String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+  }
+
+  fetch('/channels.json', { cache: 'no-store' })
+    .then(res => {
+      if (!res.ok) throw new Error('HTTP ' + res.status);
+      return res.json();
+    })
+    .then(data => {
+      const entries = Object.entries(data || {});
+
+      if (entries.length === 0) {
+        grid.innerHTML = '<div class="channels-empty">No channels listed yet. Be the first to join!</div>';
+        return;
+      }
+
+      grid.innerHTML = entries.map(([username, ch]) => {
+        const avatarClass = ch.avatarClass ? ' ' + ch.avatarClass : '';
+        const avatar = ch.avatar || username[0].toUpperCase();
+        const verified = ch.verified
+          ? '<span class="ch-verified">✓</span>'
+          : '';
+        const name = ch.name || username;
+
+        return `
+          <a href="/@${encodeURIComponent(username)}" class="channel-btn" data-username="${escapeHtml(username)}">
+            <div class="ch-avatar${avatarClass}">${escapeHtml(avatar)}</div>
+            <div class="ch-info">
+              <div class="ch-name">${escapeHtml(name)} ${verified}</div>
+              <div class="ch-handle">@${escapeHtml(username)}</div>
+            </div>
+            <div class="ch-arrow">→</div>
+          </a>
+        `;
+      }).join('');
+
+      // Mouse glow on each channel button
+      grid.querySelectorAll('.channel-btn').forEach(btn => {
+        btn.addEventListener('mousemove', (e) => {
+          const r = btn.getBoundingClientRect();
+          btn.style.setProperty('--mx', (e.clientX - r.left) + 'px');
+          btn.style.setProperty('--my', (e.clientY - r.top) + 'px');
+        });
+      });
+    })
+    .catch(err => {
+      console.error('[M.STORE] Failed to load channels:', err);
+      grid.innerHTML = '<div class="channels-error">Could not load channels. Please refresh the page.</div>';
+    });
+})();
 </script>
 </body>
 </html>
