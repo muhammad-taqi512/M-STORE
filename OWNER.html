@@ -1,0 +1,459 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>M.TAQI-STUDIO — Created & Owned by Muhammad Taqi</title>
+<meta name="description" content="This web is created and owned by Muhammad Taqi. Projects: M.TAQI-STUDIO, AVELIA, TAQI Games, LYRAMOON.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;600;700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+/* ============ RESET ============ */
+*{margin:0;padding:0;box-sizing:border-box}
+html{scroll-behavior:smooth}
+:root{
+  --bg:#05050a;
+  --surface:rgba(255,255,255,.05);
+  --stroke:rgba(255,255,255,.09);
+  --text:#f0eef9;
+  --muted:#9b97b8;
+  --c1:#00e0ff;
+  --c2:#a855f7;
+  --c3:#ff2d75;
+  --c4:#26ff9c;
+  --r:22px;
+}
+body{
+  font-family:'Space Grotesk',system-ui,sans-serif;
+  background:var(--bg);
+  color:var(--text);
+  overflow-x:hidden;
+  -webkit-font-smoothing:antialiased;
+}
+a{text-decoration:none;color:inherit}
+img{max-width:100%;display:block}
+::selection{background:var(--c2);color:#fff}
+
+/* ============ BACKGROUND ============ */
+.bg{position:fixed;inset:0;z-index:-2;overflow:hidden;pointer-events:none}
+.blob{position:absolute;border-radius:50%;filter:blur(120px);opacity:.5}
+.b1{width:560px;height:560px;background:#00e0ff2e;top:-180px;left:-140px;animation:f1 20s ease-in-out infinite}
+.b2{width:600px;height:600px;background:#a855f72e;top:25%;right:-220px;animation:f2 24s ease-in-out infinite}
+.b3{width:500px;height:500px;background:#ff2d751f;bottom:-200px;left:25%;animation:f3 28s ease-in-out infinite}
+@keyframes f1{50%{transform:translate(130px,90px) scale(1.15)}}
+@keyframes f2{50%{transform:translate(-150px,70px) scale(1.1)}}
+@keyframes f3{50%{transform:translate(100px,-100px) scale(1.2)}}
+.grid{
+  position:fixed;inset:0;z-index:-1;pointer-events:none;
+  background-image:linear-gradient(rgba(255,255,255,.027) 1px,transparent 1px),
+                   linear-gradient(90deg,rgba(255,255,255,.027) 1px,transparent 1px);
+  background-size:72px 72px;
+  mask-image:radial-gradient(circle at 50% 20%,#000 8%,transparent 76%);
+  -webkit-mask-image:radial-gradient(circle at 50% 20%,#000 8%,transparent 76%);
+}
+
+/* ============ NAV ============ */
+header{
+  position:sticky;top:0;z-index:50;
+  backdrop-filter:blur(18px);-webkit-backdrop-filter:blur(18px);
+  background:rgba(5,5,10,.62);
+  border-bottom:1px solid var(--stroke);
+}
+.nav{
+  max-width:1180px;margin:0 auto;padding:16px 22px;
+  display:flex;align-items:center;justify-content:space-between;gap:20px;
+}
+.logo{font-weight:700;font-size:1.4rem;letter-spacing:-.5px;display:flex;align-items:center}
+.logo .m{
+  background:linear-gradient(135deg,var(--c1),var(--c2));
+  -webkit-background-clip:text;background-clip:text;color:transparent;
+  font-size:1.85rem;line-height:1;margin-right:1px;
+}
+.logo span{background:linear-gradient(135deg,#fff,#9b97b8);-webkit-background-clip:text;background-clip:text;color:transparent}
+.nav-links{display:flex;gap:26px;font-size:.92rem;font-weight:500}
+.nav-links a{color:var(--muted);transition:color .25s;position:relative}
+.nav-links a:hover{color:#fff}
+.nav-links a::after{
+  content:'';position:absolute;left:0;bottom:-6px;width:0;height:2px;
+  background:linear-gradient(90deg,var(--c1),var(--c2));border-radius:2px;transition:width .3s;
+}
+.nav-links a:hover::after{width:100%}
+.nav-badge{
+  padding:10px 18px;border-radius:100px;font-size:.82rem;font-weight:600;
+  background:linear-gradient(135deg,var(--c1),var(--c2));color:#05050a;
+  box-shadow:0 8px 24px -10px rgba(0,224,255,.8);
+  transition:transform .25s, box-shadow .25s;
+}
+.nav-badge:hover{transform:translateY(-2px);box-shadow:0 14px 34px -10px rgba(168,85,247,.9)}
+
+/* ============ HERO ============ */
+.hero{
+  max-width:1180px;margin:0 auto;padding:96px 22px 60px;
+  text-align:center;position:relative;
+}
+.pill{
+  display:inline-flex;align-items:center;gap:9px;
+  padding:8px 18px;border-radius:100px;font-size:.8rem;font-weight:600;
+  border:1px solid var(--stroke);background:var(--surface);
+  color:#d3cfe9;margin-bottom:28px;
+  animation:pulse 2.8s ease-in-out infinite;
+}
+.pill .dot{
+  width:8px;height:8px;border-radius:50%;background:var(--c4);
+  box-shadow:0 0 12px var(--c4);
+}
+@keyframes pulse{50%{border-color:rgba(0,224,255,.5);box-shadow:0 0 26px -8px rgba(0,224,255,.6)}}
+.hero h1{
+  font-size:clamp(2.5rem,6.6vw,4.9rem);
+  font-weight:700;line-height:1.04;letter-spacing:-2.4px;margin-bottom:24px;
+}
+.hero h1 .grad{
+  background:linear-gradient(115deg,var(--c1) 0%,var(--c2) 48%,var(--c3) 100%);
+  -webkit-background-clip:text;background-clip:text;color:transparent;
+  background-size:200% auto;animation:shine 6s linear infinite;
+}
+@keyframes shine{to{background-position:200% center}}
+.hero .sub{
+  max-width:660px;margin:0 auto 14px;color:var(--muted);
+  font-family:'Inter',sans-serif;font-size:1.08rem;line-height:1.75;
+}
+.hero .sub strong{color:#fff;font-weight:600}
+.hero-actions{display:flex;gap:14px;justify-content:center;flex-wrap:wrap;margin-top:34px}
+.btn{
+  display:inline-flex;align-items:center;justify-content:center;gap:9px;
+  padding:15px 30px;border-radius:100px;font-weight:600;font-size:.94rem;
+  border:1px solid transparent;cursor:pointer;font-family:inherit;
+  transition:transform .25s, box-shadow .25s, background .25s, border-color .25s;
+  white-space:nowrap;
+}
+.btn-primary{
+  background:linear-gradient(135deg,var(--c1),var(--c2));color:#05050a;
+  box-shadow:0 12px 34px -14px rgba(0,224,255,.9);
+}
+.btn-primary:hover{transform:translateY(-3px);box-shadow:0 20px 44px -14px rgba(168,85,247,.95)}
+.btn-ghost{background:var(--surface);border-color:var(--stroke);color:var(--text)}
+.btn-ghost:hover{transform:translateY(-3px);border-color:rgba(0,224,255,.55);background:rgba(0,224,255,.07)}
+
+/* ============ SECTION HEAD ============ */
+.section{max-width:1180px;margin:0 auto;padding:64px 22px}
+.section-head{text-align:center;margin-bottom:48px}
+.section-head .tag{
+  font-size:.76rem;letter-spacing:3px;text-transform:uppercase;
+  color:var(--c1);font-weight:600;margin-bottom:14px;display:block;
+}
+.section-head h2{font-size:clamp(1.9rem,4vw,2.8rem);letter-spacing:-1.4px;line-height:1.12;font-weight:700}
+.section-head h2 em{
+  font-style:normal;
+  background:linear-gradient(120deg,var(--c1),var(--c2));
+  -webkit-background-clip:text;background-clip:text;color:transparent;
+}
+.section-head p{color:var(--muted);margin-top:14px;font-family:'Inter',sans-serif;font-size:.96rem}
+
+/* ============ PROJECTS GRID ============ */
+.projects{display:grid;grid-template-columns:repeat(2,1fr);gap:24px}
+.project{
+  position:relative;border-radius:var(--r);
+  border:1px solid var(--stroke);
+  background:linear-gradient(160deg,rgba(255,255,255,.055),rgba(255,255,255,.014));
+  padding:30px 28px 26px;
+  overflow:hidden;
+  transition:transform .4s cubic-bezier(.2,.8,.3,1), border-color .4s, box-shadow .4s;
+  display:flex;flex-direction:column;
+  min-height:230px;
+}
+.project::before{
+  content:'';position:absolute;inset:0;border-radius:inherit;pointer-events:none;
+  background:radial-gradient(460px circle at var(--mx,50%) var(--my,50%),rgba(0,224,255,.13),transparent 62%);
+  opacity:0;transition:opacity .45s;z-index:1;
+}
+.project:hover::before{opacity:1}
+.project:hover{
+  transform:translateY(-8px);
+  border-color:rgba(0,224,255,.4);
+  box-shadow:0 32px 70px -36px rgba(0,224,255,.6);
+}
+.p-top{display:flex;align-items:flex-start;justify-content:space-between;gap:14px;margin-bottom:18px;position:relative;z-index:2}
+.p-icon{
+  width:52px;height:52px;border-radius:16px;flex-shrink:0;
+  display:grid;place-items:center;font-weight:700;font-size:1.15rem;
+  background:linear-gradient(135deg,rgba(0,224,255,.16),rgba(168,85,247,.16));
+  border:1px solid rgba(0,224,255,.28);
+  color:#dffaff;
+  box-shadow:0 0 28px -12px rgba(0,224,255,.9);
+}
+.p-index{
+  font-size:.72rem;font-weight:700;letter-spacing:1.6px;
+  color:#5d597a;padding-top:6px;font-family:'Inter',sans-serif;
+}
+.project h3{
+  font-size:1.42rem;letter-spacing:-.7px;font-weight:600;
+  margin-bottom:10px;position:relative;z-index:2;
+}
+.project .p-desc{
+  color:var(--muted);font-family:'Inter',sans-serif;font-size:.9rem;
+  line-height:1.65;flex:1;margin-bottom:22px;position:relative;z-index:2;
+}
+.p-link{
+  display:inline-flex;align-items:center;gap:8px;
+  font-size:.86rem;font-weight:600;color:var(--c1);
+  padding:9px 0;position:relative;z-index:2;
+  transition:gap .3s, color .25s;
+  word-break:break-all;
+}
+.p-link .arrow{
+  display:inline-grid;place-items:center;
+  width:22px;height:22px;border-radius:50%;
+  background:rgba(0,224,255,.14);border:1px solid rgba(0,224,255,.3);
+  font-size:.75rem;transition:transform .3s, background .3s;
+  flex-shrink:0;
+}
+.project:hover .p-link{color:#7df0ff}
+.project:hover .p-link .arrow{transform:translateX(4px) rotate(-45deg);background:rgba(0,224,255,.25)}
+
+/* feature card (games) highlight */
+.project.feature{
+  grid-column:1 / -1;
+  border-color:rgba(168,85,247,.38);
+  background:
+    radial-gradient(circle at 12% 15%,rgba(0,224,255,.14),transparent 45%),
+    radial-gradient(circle at 88% 85%,rgba(255,45,117,.15),transparent 45%),
+    linear-gradient(160deg,rgba(255,255,255,.06),rgba(255,255,255,.015));
+  padding:34px 32px 30px;
+  min-height:auto;
+}
+.project.feature::after{
+  content:'';position:absolute;top:-50%;left:-20%;width:60%;height:200%;
+  background:linear-gradient(90deg,transparent,rgba(255,255,255,.06),transparent);
+  transform:rotate(18deg);animation:sweep 7s ease-in-out infinite;
+  pointer-events:none;
+}
+@keyframes sweep{0%,100%{left:-40%}50%{left:110%}}
+.project.feature .p-top{margin-bottom:16px}
+.project.feature h3{font-size:clamp(1.5rem,3vw,2rem);letter-spacing:-1px}
+.project.feature .p-desc{max-width:680px}
+
+/* ============ ABOUT STRIP ============ */
+.about{
+  border-radius:calc(var(--r) + 6px);
+  border:1px solid var(--stroke);
+  background:
+    radial-gradient(circle at 20% 0%,rgba(0,224,255,.16),transparent 55%),
+    radial-gradient(circle at 85% 100%,rgba(168,85,247,.18),transparent 55%),
+    linear-gradient(160deg,rgba(255,255,255,.06),rgba(255,255,255,.015));
+  padding:clamp(34px,5vw,56px);
+  text-align:center;
+}
+.about .avatar{
+  width:78px;height:78px;border-radius:50%;margin:0 auto 22px;
+  display:grid;place-items:center;
+  font-size:1.9rem;font-weight:700;letter-spacing:-1px;
+  background:linear-gradient(135deg,var(--c1),var(--c2));
+  color:#05050a;
+  box-shadow:0 0 50px -14px rgba(0,224,255,.9);
+}
+.about h2{font-size:clamp(1.7rem,3.8vw,2.5rem);letter-spacing:-1.3px;line-height:1.15;margin-bottom:14px}
+.about h2 em{
+  font-style:normal;
+  background:linear-gradient(120deg,var(--c1),var(--c2));
+  -webkit-background-clip:text;background-clip:text;color:transparent;
+}
+.about p{
+  color:var(--muted);font-family:'Inter',sans-serif;
+  max-width:600px;margin:0 auto;line-height:1.8;font-size:.98rem;
+}
+.about p strong{color:#fff;font-weight:600}
+
+/* ============ FOOTER ============ */
+footer{border-top:1px solid var(--stroke);margin-top:56px}
+.foot{
+  max-width:1180px;margin:0 auto;padding:32px 22px;
+  display:flex;justify-content:space-between;align-items:center;gap:18px;flex-wrap:wrap;
+  color:var(--muted);font-size:.85rem;font-family:'Inter',sans-serif;
+}
+.foot .owner{color:#cfcbe8}
+.foot .owner b{
+  background:linear-gradient(120deg,var(--c1),var(--c2));
+  -webkit-background-clip:text;background-clip:text;color:transparent;
+  font-weight:700;
+}
+.foot-links{display:flex;gap:20px;flex-wrap:wrap}
+.foot-links a{transition:color .25s}
+.foot-links a:hover{color:var(--c1)}
+
+/* ============ REVEAL ============ */
+.reveal{opacity:0;transform:translateY(32px);transition:opacity .8s cubic-bezier(.2,.8,.3,1),transform .8s cubic-bezier(.2,.8,.3,1)}
+.reveal.in{opacity:1;transform:none}
+
+/* ============ RESPONSIVE ============ */
+@media (max-width:860px){
+  .projects{grid-template-columns:1fr}
+  .nav-links{display:none}
+}
+@media (max-width:520px){
+  .hero{padding:68px 18px 46px}
+  .hero h1{letter-spacing:-1.6px}
+  .project{padding:26px 22px 22px}
+  .project.feature{padding:28px 22px 24px}
+  .btn{padding:13px 24px;font-size:.9rem}
+  .foot{justify-content:center;text-align:center}
+}
+</style>
+</head>
+<body>
+
+<!-- BACKGROUND -->
+<div class="bg">
+  <div class="blob b1"></div>
+  <div class="blob b2"></div>
+  <div class="blob b3"></div>
+</div>
+<div class="grid"></div>
+
+<!-- NAV -->
+<header>
+  <nav class="nav">
+    <a href="#" class="logo"><span class="m">M</span><span>.TAQI-STUDIO</span></a>
+    <div class="nav-links">
+      <a href="#projects">Projects</a>
+      <a href="#about">Owner</a>
+    </div>
+    <a href="#projects" class="nav-badge">Explore ↓</a>
+  </nav>
+</header>
+
+<!-- HERO -->
+<section class="hero">
+  <div class="pill"><span class="dot"></span> Creator &amp; Owner — Muhammad Taqi</div>
+  <h1>This Web Is Created &amp;<br><span class="grad">Owned by Muhammad Taqi</span></h1>
+  <p class="sub">
+    Welcome to <strong>M.TAQI-STUDIO</strong> — the official home of my projects.
+    Har website, game aur platform yahan listed hai. Neeche explore karo.
+  </p>
+  <div class="hero-actions">
+    <a href="#projects" class="btn btn-primary">View All Projects</a>
+    <a href="#about" class="btn btn-ghost">About The Owner</a>
+  </div>
+</section>
+
+<!-- PROJECTS -->
+<section class="section" id="projects">
+  <div class="section-head reveal">
+    <span class="tag">My Work</span>
+    <h2>Projects &amp; <em>Platforms</em></h2>
+    <p>Live websites, games aur tools — sab kuch ek jagah.</p>
+  </div>
+
+  <div class="projects">
+
+    <!-- M.TAQI-STUDIO -->
+    <article class="project reveal">
+      <div class="p-top">
+        <div class="p-icon">M</div>
+        <div class="p-index">01</div>
+      </div>
+      <h3>M.TAQI-STUDIO</h3>
+      <p class="p-desc">Official studio hub — main website for all projects, updates aur creator portfolio.</p>
+      <a href="https://m.taqi-studio.duckdns.org" target="_blank" rel="noopener" class="p-link">
+        <span class="arrow">↗</span> M.TAQI-STUDIO.DUCKDNS.ORG
+      </a>
+    </article>
+
+    <!-- AVELIA -->
+    <article class="project reveal">
+      <div class="p-top">
+        <div class="p-icon">A</div>
+        <div class="p-index">02</div>
+      </div>
+      <h3>AVELIA</h3>
+      <p class="p-desc">Modern web platform — designed for speed, beauty aur smooth user experience.</p>
+      <a href="https://avelia.oneapp.dev" target="_blank" rel="noopener" class="p-link">
+        <span class="arrow">↗</span> AVELIA.ONEAPP.DEV
+      </a>
+    </article>
+
+    <!-- GAMES FEATURE -->
+    <article class="project feature reveal">
+      <div class="p-top">
+        <div class="p-icon">🎮</div>
+        <div class="p-index">03 — FEATURED</div>
+      </div>
+      <h3>M.TAQI-STUDIO Online Games</h3>
+      <p class="p-desc">Download &amp; play games online — browser-based gaming platform with instant play, no install required.</p>
+      <a href="https://taqi.oneapp.dev" target="_blank" rel="noopener" class="p-link">
+        <span class="arrow">↗</span> TAQI.ONEAPP.DEV
+      </a>
+    </article>
+
+    <!-- LYRAMOON -->
+    <article class="project reveal">
+      <div class="p-top">
+        <div class="p-icon">L</div>
+        <div class="p-index">04</div>
+      </div>
+      <h3>LYRAMOON</h3>
+      <p class="p-desc">Creative project hosted under AVELIA — unique experience aur custom-built design.</p>
+      <a href="https://lyremoon.avelia.duckdns.org" target="_blank" rel="noopener" class="p-link">
+        <span class="arrow">↗</span> LYREMOON.AVELIA.DUCKDNS.ORG
+      </a>
+    </article>
+
+  </div>
+</section>
+
+<!-- ABOUT / OWNER -->
+<section class="section" id="about">
+  <div class="about reveal">
+    <div class="avatar">MT</div>
+    <h2>Created &amp; Owned by <em>Muhammad Taqi</em></h2>
+    <p>
+      Yeh web <strong>Muhammad Taqi</strong> ne banayi aur iska maalik bhi wohi hai.
+      Saare projects — M.TAQI-STUDIO, AVELIA, TAQI Games aur LYRAMOON — ek hi creator ke under develop kiye gaye hain.
+      Har platform par mehnat, design aur innovation ka apna alag touch hai.
+    </p>
+  </div>
+</section>
+
+<!-- FOOTER -->
+<footer>
+  <div class="foot">
+    <div class="owner">This web is created and owned by <b>Muhammad Taqi</b>.</div>
+    <div class="foot-links">
+      <a href="https://m.taqi-studio.duckdns.org" target="_blank" rel="noopener">Studio</a>
+      <a href="https://avelia.oneapp.dev" target="_blank" rel="noopener">Avelia</a>
+      <a href="https://taqi.oneapp.dev" target="_blank" rel="noopener">Games</a>
+      <a href="https://lyremoon.avelia.duckdns.org" target="_blank" rel="noopener">Lyramoon</a>
+    </div>
+  </div>
+</footer>
+
+<script>
+/* ---------- Scroll Reveal ---------- */
+const io = new IntersectionObserver((entries) => {
+  entries.forEach(e => {
+    if (e.isIntersecting) { e.target.classList.add('in'); io.unobserve(e.target); }
+  });
+}, { threshold: 0.12, rootMargin: '0px 0px -60px 0px' });
+
+document.querySelectorAll('.reveal').forEach((el, i) => {
+  el.style.transitionDelay = (i * 80) + 'ms';
+  io.observe(el);
+});
+
+/* ---------- Card Mouse Glow ---------- */
+document.querySelectorAll('.project').forEach(card => {
+  card.addEventListener('mousemove', (e) => {
+    const r = card.getBoundingClientRect();
+    card.style.setProperty('--mx', (e.clientX - r.left) + 'px');
+    card.style.setProperty('--my', (e.clientY - r.top) + 'px');
+  });
+});
+
+/* ---------- Year ---------- */
+const y = new Date().getFullYear();
+document.querySelectorAll('.foot .owner').forEach(el => {
+  el.innerHTML = el.innerHTML.replace('Muhammad Taqi', 'Muhammad Taqi');
+});
+</script>
+</body>
+</html>

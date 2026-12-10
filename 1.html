@@ -1,0 +1,1390 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no" />
+  <title>3D Luxury Wireless Earbuds &amp; Full-Screen AR</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
+
+  <!-- Explicit Three.js r160 Import Map from unpkg.com -->
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "https://unpkg.com/three@0.160.0/build/three.module.js",
+        "three/addons/": "https://unpkg.com/three@0.160.0/examples/jsm/"
+      }
+    }
+  </script>
+
+  <style>
+    * {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    html,
+    body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+      background-color: #f5f1eb;
+      color: #241b13;
+      user-select: none;
+    }
+
+    #canvas-container {
+      position: fixed;
+      inset: 0;
+      width: 100vw;
+      height: 100vh;
+      z-index: 1;
+      background-color: #f5f1eb;
+    }
+
+    .glass-pill {
+      background: rgba(255, 251, 245, 0.88);
+      backdrop-filter: blur(16px);
+      -webkit-backdrop-filter: blur(16px);
+      border: 1px solid rgba(172, 129, 64, 0.34);
+      color: #261b10;
+      box-shadow: 0 12px 32px rgba(64, 42, 16, 0.13);
+      transition: transform 0.18s ease, background-color 0.18s ease, border-color 0.18s ease, box-shadow 0.18s ease;
+    }
+
+    .glass-pill:hover {
+      background: #fffdf9;
+      border-color: rgba(181, 122, 34, 0.72);
+      box-shadow: 0 14px 36px rgba(64, 42, 16, 0.19);
+      transform: translateY(-1px);
+    }
+
+    .glass-pill:active {
+      transform: scale(0.97);
+    }
+
+    .ar-primary-btn {
+      background: linear-gradient(135deg, #2b2117 0%, #17120c 100%);
+      color: #fbf6ee;
+      border: 1px solid rgba(218, 174, 96, 0.55);
+      box-shadow: 0 12px 30px rgba(34, 22, 10, 0.24);
+      transition: transform 0.18s ease, box-shadow 0.18s ease, filter 0.18s ease;
+    }
+
+    .ar-primary-btn:hover {
+      filter: brightness(1.08);
+      box-shadow: 0 15px 34px rgba(34, 22, 10, 0.32);
+      transform: translateY(-1px);
+    }
+
+    .ar-primary-btn:active {
+      transform: scale(0.97);
+    }
+
+    model-viewer {
+      width: 100%;
+      height: 100%;
+      background-color: #f5f1eb;
+      --poster-color: #f5f1eb;
+    }
+  </style>
+</head>
+<body>
+  <!-- Full-Viewport 3D Studio Canvas -->
+  <div id="canvas-container"></div>
+
+  <!-- Minimal Floating Control Dock (Bottom Center) -->
+  <div id="studio-controls" class="fixed inset-x-0 bottom-5 sm:bottom-7 z-20 flex flex-wrap items-center justify-center gap-2.5 sm:gap-3 px-4">
+    <!-- Toggle Earbuds Position: In Case / Floating -->
+    <button
+      type="button"
+      id="btn-toggle-mode"
+      class="glass-pill px-4 py-2.5 sm:px-5 sm:py-3 rounded-full flex items-center gap-2 text-xs sm:text-sm font-semibold tracking-tight cursor-pointer"
+      aria-label="Toggle Earbuds Mode"
+    >
+      <span id="mode-dot" class="w-2.5 h-2.5 rounded-full bg-emerald-500 shadow-[0_0_8px_rgba(16,185,129,0.75)]"></span>
+      <span id="mode-label">Earbuds: In Case</span>
+    </button>
+
+    <!-- Full-Screen AR Button -->
+    <button
+      type="button"
+      id="btn-full-ar"
+      class="ar-primary-btn px-4 py-2.5 sm:px-5 sm:py-3 rounded-full flex items-center gap-2 text-xs sm:text-sm font-semibold tracking-tight cursor-pointer"
+      aria-label="Full-Screen AR"
+    >
+      <svg class="w-4 h-4 text-amber-300" fill="none" stroke="currentColor" stroke-width="2.1" viewBox="0 0 24 24" aria-hidden="true">
+        <path stroke-linecap="round" stroke-linejoin="round" d="M4 8V5a1 1 0 011-1h3M20 8V5a1 1 0 00-1-1h-3M4 16v3a1 1 0 001 1h3M20 16v3a1 1 0 01-1 1h-3M12 7l4 2.5v5L12 17l-4-2.5v-5L12 7z" />
+      </svg>
+      <span>Full-Screen AR</span>
+    </button>
+  </div>
+
+  <!-- WebXR Surface Guidance Pill -->
+  <div id="xr-status-wrap" class="fixed inset-x-0 bottom-7 z-20 hidden pointer-events-none flex justify-center px-4">
+    <div id="xr-status-pill" class="px-4 py-2.5 rounded-full bg-white/90 backdrop-blur-md border border-amber-900/20 text-xs sm:text-sm font-medium text-amber-950 shadow-lg">
+      Point camera at a flat surface &amp; tap to place earbuds
+    </div>
+  </div>
+
+  <!-- Lazy-Loaded <model-viewer> Full-Screen AR Fallback Overlay (iOS Quick Look / Android Scene Viewer) -->
+  <div id="mv-fallback-modal" class="fixed inset-0 z-30 hidden bg-[#f5f1eb]">
+    <div id="mv-host" class="w-full h-full"></div>
+    <button
+      type="button"
+      id="btn-close-mv"
+      class="glass-pill fixed top-5 right-5 z-40 px-4 py-2.5 rounded-full text-xs sm:text-sm font-semibold cursor-pointer"
+    >
+      Exit AR
+    </button>
+  </div>
+
+  <!-- Non-Intrusive Toast Notification -->
+  <div id="toast-box" class="fixed top-5 left-1/2 -translate-x-1/2 z-40 hidden pointer-events-none px-4 py-2 rounded-full bg-stone-900/90 text-amber-50 text-xs font-medium shadow-lg backdrop-blur-md"></div>
+
+  <!-- Runtime Error Box (Only displayed if WebGL fails to initialize) -->
+  <div id="runtime-error-box" class="fixed inset-0 z-50 hidden items-center justify-center p-6 bg-[#f5f1eb]/95">
+    <div class="max-w-md w-full rounded-2xl bg-white border border-amber-900/20 p-6 shadow-xl text-stone-800">
+      <h2 class="text-base font-bold text-amber-950 mb-1.5">3D Viewport Notice</h2>
+      <p id="runtime-error-text" class="text-sm text-stone-600 leading-relaxed"></p>
+    </div>
+  </div>
+
+  <script type="module">
+    import * as THREE from 'three';
+    import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+    import { GLTFExporter } from 'three/addons/exporters/GLTFExporter.js';
+
+    // Real-world dimensions in meters: ~6.2 cm width (0.062m), ~5.5 cm open height (0.055m)
+    const TARGET_WIDTH_METERS = 0.062;
+    const STUDIO_BG_HEX = 0xf5f1eb;
+
+    const container = document.getElementById('canvas-container');
+    const errorBox = document.getElementById('runtime-error-box');
+    const errorText = document.getElementById('runtime-error-text');
+    const toastBox = document.getElementById('toast-box');
+
+    let toastTimer = null;
+    function showToast(message) {
+      toastBox.textContent = message;
+      toastBox.classList.remove('hidden');
+      if (toastTimer) clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => {
+        toastBox.classList.add('hidden');
+      }, 2800);
+    }
+
+    function showRuntimeError(err) {
+      console.error('3D Earbuds Viewport Error:', err);
+      errorText.textContent = err && err.message ? err.message : 'Unable to initialize the 3D scene.';
+      errorBox.classList.remove('hidden');
+      errorBox.classList.add('flex');
+    }
+
+    // =========================================================================
+    // 1. PROCEDURAL PBR TEXTURES (PEARL IVORY MICRO-SPECKLE, MESH & SHADOW)
+    // =========================================================================
+    function createPearlShellTextures() {
+      const size = 512;
+      const colorCanvas = document.createElement('canvas');
+      colorCanvas.width = size;
+      colorCanvas.height = size;
+      const cCtx = colorCanvas.getContext('2d');
+
+      const roughCanvas = document.createElement('canvas');
+      roughCanvas.width = size;
+      roughCanvas.height = size;
+      const rCtx = roughCanvas.getContext('2d');
+
+      const bumpCanvas = document.createElement('canvas');
+      bumpCanvas.width = size;
+      bumpCanvas.height = size;
+      const bCtx = bumpCanvas.getContext('2d');
+
+      // Warm pearl-ivory base coat
+      cCtx.fillStyle = '#faf6ef';
+      cCtx.fillRect(0, 0, size, size);
+
+      // Subtle glossy roughness base (~0.16)
+      rCtx.fillStyle = 'rgb(42, 42, 42)';
+      rCtx.fillRect(0, 0, size, size);
+
+      // Neutral bump mid-gray
+      bCtx.fillStyle = 'rgb(128, 128, 128)';
+      bCtx.fillRect(0, 0, size, size);
+
+      // Soft pearlescent cloud variations
+      for (let i = 0; i < 36; i++) {
+        const x = Math.random() * size;
+        const y = Math.random() * size;
+        const r = 30 + Math.random() * 75;
+        const grad = cCtx.createRadialGradient(x, y, 2, x, y, r);
+        grad.addColorStop(0, i % 2 === 0 ? 'rgba(255, 253, 248, 0.25)' : 'rgba(235, 224, 206, 0.22)');
+        grad.addColorStop(1, 'rgba(250, 246, 239, 0)');
+        cCtx.fillStyle = grad;
+        cCtx.beginPath();
+        cCtx.arc(x, y, r, 0, Math.PI * 2);
+        cCtx.fill();
+      }
+
+      // Fine ceramic micro-speckle mineral flecks
+      for (let i = 0; i < 4200; i++) {
+        const x = Math.random() * size;
+        const y = Math.random() * size;
+        const rad = 0.55 + Math.random() * 0.95;
+        const bright = Math.random() > 0.45;
+
+        cCtx.fillStyle = bright ? 'rgba(255, 255, 255, 0.35)' : 'rgba(205, 189, 165, 0.28)';
+        cCtx.beginPath();
+        cCtx.arc(x, y, rad, 0, Math.PI * 2);
+        cCtx.fill();
+
+        const rVal = bright ? 30 : 66;
+        rCtx.fillStyle = `rgb(${rVal}, ${rVal}, ${rVal})`;
+        rCtx.fillRect(x, y, 1.3, 1.3);
+
+        const bVal = bright ? 142 : 114;
+        bCtx.fillStyle = `rgb(${bVal}, ${bVal}, ${bVal})`;
+        bCtx.fillRect(x, y, 1.3, 1.3);
+      }
+
+      const map = new THREE.CanvasTexture(colorCanvas);
+      map.colorSpace = THREE.SRGBColorSpace;
+      map.wrapS = map.wrapT = THREE.RepeatWrapping;
+      map.repeat.set(2, 2);
+
+      const roughnessMap = new THREE.CanvasTexture(roughCanvas);
+      roughnessMap.wrapS = roughnessMap.wrapT = THREE.RepeatWrapping;
+      roughnessMap.repeat.set(2, 2);
+
+      const bumpMap = new THREE.CanvasTexture(bumpCanvas);
+      bumpMap.wrapS = bumpMap.wrapT = THREE.RepeatWrapping;
+      bumpMap.repeat.set(2, 2);
+
+      return { map, roughnessMap, bumpMap };
+    }
+
+    function createBrushedGoldTexture() {
+      const size = 256;
+      const canvas = document.createElement('canvas');
+      canvas.width = size;
+      canvas.height = size;
+      const ctx = canvas.getContext('2d');
+
+      ctx.fillStyle = '#e5be6b';
+      ctx.fillRect(0, 0, size, size);
+
+      for (let y = 0; y < size; y++) {
+        const delta = Math.floor((Math.random() - 0.5) * 26);
+        const r = Math.min(255, Math.max(0, 229 + delta));
+        const g = Math.min(255, Math.max(0, 190 + delta));
+        const b = Math.min(255, Math.max(0, 107 + delta));
+        ctx.fillStyle = `rgb(${r}, ${g}, ${b})`;
+        ctx.fillRect(0, y, size, 1);
+      }
+
+      const tex = new THREE.CanvasTexture(canvas);
+      tex.colorSpace = THREE.SRGBColorSpace;
+      tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
+      tex.repeat.set(2, 2);
+      return tex;
+    }
+
+    function createAcousticMeshTextures() {
+      const size = 256;
+      const colorCanvas = document.createElement('canvas');
+      colorCanvas.width = size;
+      colorCanvas.height = size;
+      const cCtx = colorCanvas.getContext('2d');
+
+      const bumpCanvas = document.createElement('canvas');
+      bumpCanvas.width = size;
+      bumpCanvas.height = size;
+      const bCtx = bumpCanvas.getContext('2d');
+
+      cCtx.fillStyle = '#2d2620';
+      cCtx.fillRect(0, 0, size, size);
+
+      bCtx.fillStyle = 'rgb(210, 210, 210)';
+      bCtx.fillRect(0, 0, size, size);
+
+      // Hexagonal micro-perforated acoustic grille holes
+      const step = 12;
+      for (let row = 0; row < size / step + 2; row++) {
+        for (let col = 0; col < size / step + 2; col++) {
+          const cx = col * step + (row % 2 === 0 ? 0 : step * 0.5);
+          const cy = row * (step * 0.866);
+
+          cCtx.fillStyle = '#0c0907';
+          cCtx.beginPath();
+          cCtx.arc(cx, cy, 3.4, 0, Math.PI * 2);
+          cCtx.fill();
+
+          cCtx.strokeStyle = '#6b5945';
+          cCtx.lineWidth = 0.8;
+          cCtx.stroke();
+
+          bCtx.fillStyle = 'rgb(28, 28, 28)';
+          bCtx.beginPath();
+          bCtx.arc(cx, cy, 3.6, 0, Math.PI * 2);
+          bCtx.fill();
+        }
+      }
+
+      const map = new THREE.CanvasTexture(colorCanvas);
+      map.colorSpace = THREE.SRGBColorSpace;
+      map.wrapS = map.wrapT = THREE.RepeatWrapping;
+      map.repeat.set(3, 3);
+
+      const bumpMap = new THREE.CanvasTexture(bumpCanvas);
+      bumpMap.wrapS = bumpMap.wrapT = THREE.RepeatWrapping;
+      bumpMap.repeat.set(3, 3);
+
+      return { map, bumpMap };
+    }
+
+    function createSoftContactShadowTexture() {
+      const size = 512;
+      const canvas = document.createElement('canvas');
+      canvas.width = size;
+      canvas.height = size;
+      const ctx = canvas.getContext('2d');
+
+      ctx.clearRect(0, 0, size, size);
+      ctx.save();
+      ctx.scale(1.18, 0.72);
+      const cx = (size * 0.5) / 1.18;
+      const cy = (size * 0.5) / 0.72;
+      const grad = ctx.createRadialGradient(cx, cy, 18, cx, cy, size * 0.38);
+      grad.addColorStop(0.0, 'rgba(46, 30, 14, 0.34)');
+      grad.addColorStop(0.45, 'rgba(46, 30, 14, 0.16)');
+      grad.addColorStop(0.8, 'rgba(46, 30, 14, 0.04)');
+      grad.addColorStop(1.0, 'rgba(46, 30, 14, 0.0)');
+      ctx.fillStyle = grad;
+      ctx.beginPath();
+      ctx.arc(cx, cy, size * 0.38, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+
+      const tex = new THREE.CanvasTexture(canvas);
+      tex.colorSpace = THREE.SRGBColorSpace;
+      return tex;
+    }
+
+    // =========================================================================
+    // 2. GEOMETRY HELPERS (SQUIRCLE / ROUNDED SUPER-ELLIPSE SHELLS)
+    // =========================================================================
+    function createRoundedRectShape(width, height, radius) {
+      const shape = new THREE.Shape();
+      const x = -width / 2;
+      const y = -height / 2;
+      const r = Math.min(radius, width / 2, height / 2);
+
+      shape.moveTo(x + r, y);
+      shape.lineTo(x + width - r, y);
+      shape.quadraticCurveTo(x + width, y, x + width, y + r);
+      shape.lineTo(x + width, y + height - r);
+      shape.quadraticCurveTo(x + width, y + height, x + width - r, y + height);
+      shape.lineTo(x + r, y + height);
+      shape.quadraticCurveTo(x, y + height, x, y + height - r);
+      shape.lineTo(x, y + r);
+      shape.quadraticCurveTo(x, y, x + r, y);
+      return shape;
+    }
+
+    function createHollowRimGeometry(outerW, outerD, outerR, wallThickness, height) {
+      const outerShape = createRoundedRectShape(outerW, outerD, outerR);
+      const innerHole = createRoundedRectShape(
+        outerW - wallThickness * 2,
+        outerD - wallThickness * 2,
+        Math.max(0.01, outerR - wallThickness)
+      );
+      outerShape.holes.push(innerHole);
+
+      const extrudeSettings = {
+        depth: height,
+        bevelEnabled: true,
+        bevelSegments: 4,
+        steps: 1,
+        bevelSize: 0.004,
+        bevelThickness: 0.004,
+        curveSegments: 28
+      };
+      const geo = new THREE.ExtrudeGeometry(outerShape, extrudeSettings);
+      geo.rotateX(-Math.PI * 0.5);
+      return geo;
+    }
+
+    // =========================================================================
+    // 3. BUILD SINGLE ERGONOMIC WIRELESS EARBUD (LEFT OR RIGHT)
+    // =========================================================================
+    function buildSingleEarbud(side, materials) {
+      // side: -1 for Left, +1 for Right
+      const earbudGroup = new THREE.Group();
+      earbudGroup.name = side < 0 ? 'LeftEarbud' : 'RightEarbud';
+
+      const {
+        pearlMat,
+        goldMat,
+        darkInteriorMat,
+        meshMat,
+        siliconeMat,
+        sensorMat
+      } = materials;
+
+      // 1. Ergonomic Sculpted Acoustic Head Housing
+      const headGeo = new THREE.SphereGeometry(0.092, 36, 32);
+      headGeo.scale(1.12, 0.94, 0.88);
+      const headMesh = new THREE.Mesh(headGeo, pearlMat);
+      headMesh.position.set(0, 0.145, 0.008);
+      headMesh.castShadow = true;
+      headMesh.receiveShadow = true;
+      earbudGroup.add(headMesh);
+
+      // Subtle champagne-gold accent collar around acoustic chamber seam
+      const collarRing = new THREE.Mesh(
+        new THREE.TorusGeometry(0.083, 0.0045, 14, 36),
+        goldMat
+      );
+      collarRing.position.set(-side * 0.018, 0.146, 0.016);
+      collarRing.rotation.set(0.18, side * 0.42, 0);
+      earbudGroup.add(collarRing);
+
+      // 2. Outer Rear Acoustic Vents (Micro-perforated grille + gold bezel)
+      const outerVentGroup = new THREE.Group();
+      outerVentGroup.position.set(side * 0.064, 0.162, -0.044);
+      outerVentGroup.rotation.set(-0.25, side * 0.72, 0);
+
+      const outerVentFrame = new THREE.Mesh(
+        new THREE.TorusGeometry(0.024, 0.0032, 12, 24),
+        goldMat
+      );
+      outerVentFrame.scale.set(0.75, 1.35, 1.0);
+      outerVentGroup.add(outerVentFrame);
+
+      const outerVentMesh = new THREE.Mesh(
+        new THREE.CircleGeometry(0.022, 24),
+        meshMat
+      );
+      outerVentMesh.scale.set(0.75, 1.35, 1.0);
+      outerVentMesh.position.z = 0.0008;
+      outerVentGroup.add(outerVentMesh);
+      earbudGroup.add(outerVentGroup);
+
+      // 3. Inner Concha Proximity Sensor & Acoustic Pressure Port
+      const innerSensor = new THREE.Mesh(
+        new THREE.CircleGeometry(0.015, 20),
+        sensorMat
+      );
+      innerSensor.position.set(-side * 0.032, 0.132, -0.068);
+      innerSensor.rotation.set(0.15, Math.PI - side * 0.35, 0);
+      earbudGroup.add(innerSensor);
+
+      // 4. Tapered Glossy Stem + Force/Touch Sensor Indentation + Gold Bottom Charging Cap
+      const stemCurve = new THREE.CatmullRomCurve3([
+        new THREE.Vector3(side * 0.028, 0.125, 0.012),
+        new THREE.Vector3(side * 0.032, 0.055, 0.018),
+        new THREE.Vector3(side * 0.034, -0.028, 0.024)
+      ]);
+      const stemGeo = new THREE.TubeGeometry(stemCurve, 24, 0.026, 20, false);
+      stemGeo.scale(0.86, 1.0, 1.04);
+      const stemMesh = new THREE.Mesh(stemGeo, pearlMat);
+      stemMesh.castShadow = true;
+      stemMesh.receiveShadow = true;
+      earbudGroup.add(stemMesh);
+
+      // Recessed Touch Control Groove on front outer edge of stem
+      const touchGroove = new THREE.Mesh(
+        new THREE.CapsuleGeometry(0.007, 0.048, 8, 14),
+        sensorMat
+      );
+      touchGroove.scale.set(0.45, 1.0, 0.85);
+      touchGroove.position.set(side * 0.048, 0.038, 0.026);
+      touchGroove.rotation.z = -side * 0.05;
+      earbudGroup.add(touchGroove);
+
+      // Metallic Champagne-Gold Stem Ring & Bottom Pogo Charging Contact Cap
+      const stemGoldBand = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.0235, 0.0235, 0.012, 24),
+        goldMat
+      );
+      stemGoldBand.scale.set(0.86, 1.0, 1.04);
+      stemGoldBand.position.set(side * 0.0338, -0.02, 0.0235);
+      stemGoldBand.rotation.z = -side * 0.05;
+      earbudGroup.add(stemGoldBand);
+
+      const stemBottomCap = new THREE.Mesh(
+        new THREE.SphereGeometry(0.023, 20, 16),
+        goldMat
+      );
+      stemBottomCap.scale.set(0.86, 0.55, 1.04);
+      stemBottomCap.position.set(side * 0.0342, -0.028, 0.024);
+      earbudGroup.add(stemBottomCap);
+
+      // 5. Angled Sound Nozzle + Oval Acoustic Mesh Grille + Soft Silicone Ear Tip
+      const nozzleGroup = new THREE.Group();
+      nozzleGroup.position.set(-side * 0.068, 0.148, 0.048);
+      nozzleGroup.rotation.set(0.24, -side * 0.72, side * 0.18);
+      earbudGroup.add(nozzleGroup);
+
+      // Oval acoustic nozzle neck
+      const nozzleNeck = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.034, 0.041, 0.028, 24),
+        darkInteriorMat
+      );
+      nozzleNeck.scale.set(0.88, 1.0, 1.12);
+      nozzleNeck.rotation.x = Math.PI * 0.5;
+      nozzleGroup.add(nozzleNeck);
+
+      // Recessed micro-perforated earwax/acoustic mesh screen
+      const nozzleMesh = new THREE.Mesh(
+        new THREE.CircleGeometry(0.032, 24),
+        meshMat
+      );
+      nozzleMesh.scale.set(0.88, 1.12, 1.0);
+      nozzleMesh.position.z = 0.0145;
+      nozzleGroup.add(nozzleMesh);
+
+      // Soft Matte Translucent-White Contoured Silicone Ear Tip Flange (LatheGeometry)
+      const tipPoints = [
+        new THREE.Vector2(0.028, 0.002),
+        new THREE.Vector2(0.034, 0.008),
+        new THREE.Vector2(0.056, 0.016),
+        new THREE.Vector2(0.064, 0.028),
+        new THREE.Vector2(0.059, 0.044),
+        new THREE.Vector2(0.044, 0.056),
+        new THREE.Vector2(0.028, 0.059),
+        new THREE.Vector2(0.025, 0.052),
+        new THREE.Vector2(0.036, 0.036),
+        new THREE.Vector2(0.033, 0.014)
+      ];
+      const tipGeo = new THREE.LatheGeometry(tipPoints, 32);
+      tipGeo.rotateX(Math.PI * 0.5);
+      tipGeo.scale(0.92, 1.12, 1.0);
+      const tipMesh = new THREE.Mesh(tipGeo, siliconeMat);
+      tipMesh.castShadow = true;
+      tipMesh.receiveShadow = true;
+      nozzleGroup.add(tipMesh);
+
+      return earbudGroup;
+    }
+
+    // =========================================================================
+    // 4. BUILD COMPLETE 3D WIRELESS CHARGING CASE + LEFT & RIGHT EARBUDS
+    // =========================================================================
+    function buildLuxuryEarbudsSystem() {
+      const rawRoot = new THREE.Group();
+      rawRoot.name = 'LuxuryWirelessEarbudsRaw';
+
+      const pearlTex = createPearlShellTextures();
+      const brushedGoldTex = createBrushedGoldTexture();
+      const acousticMeshTex = createAcousticMeshTextures();
+
+      const pearlMat = new THREE.MeshPhysicalMaterial({
+        map: pearlTex.map,
+        roughnessMap: pearlTex.roughnessMap,
+        bumpMap: pearlTex.bumpMap,
+        bumpScale: 0.0008,
+        color: 0xfcf8f2,
+        roughness: 0.16,
+        metalness: 0.03,
+        clearcoat: 0.92,
+        clearcoatRoughness: 0.08
+      });
+
+      const goldMat = new THREE.MeshStandardMaterial({
+        map: brushedGoldTex,
+        color: 0xe8c16c,
+        roughness: 0.24,
+        metalness: 0.9
+      });
+
+      const polishedGoldMat = new THREE.MeshStandardMaterial({
+        color: 0xf4d27a,
+        roughness: 0.14,
+        metalness: 0.96
+      });
+
+      const darkInteriorMat = new THREE.MeshStandardMaterial({
+        color: 0x261f1a,
+        roughness: 0.42,
+        metalness: 0.08
+      });
+
+      const matteCavityMat = new THREE.MeshStandardMaterial({
+        color: 0xefe8dc,
+        roughness: 0.46,
+        metalness: 0.02
+      });
+
+      const meshMat = new THREE.MeshStandardMaterial({
+        map: acousticMeshTex.map,
+        bumpMap: acousticMeshTex.bumpMap,
+        bumpScale: 0.002,
+        color: 0x453b32,
+        roughness: 0.38,
+        metalness: 0.72
+      });
+
+      const siliconeMat = new THREE.MeshPhysicalMaterial({
+        color: 0xf7f3ec,
+        roughness: 0.56,
+        metalness: 0.0,
+        transmission: 0.14,
+        thickness: 0.02,
+        sheen: 0.35,
+        sheenColor: new THREE.Color(0xfffaf0)
+      });
+
+      const sensorMat = new THREE.MeshStandardMaterial({
+        color: 0x1b1714,
+        roughness: 0.18,
+        metalness: 0.25
+      });
+
+      const ledEmissiveMat = new THREE.MeshStandardMaterial({
+        color: 0x10b981,
+        emissive: 0x10b981,
+        emissiveIntensity: 2.4,
+        roughness: 0.2
+      });
+
+      const materials = {
+        pearlMat,
+        goldMat,
+        polishedGoldMat,
+        darkInteriorMat,
+        matteCavityMat,
+        meshMat,
+        siliconeMat,
+        sensorMat
+      };
+
+      // -----------------------------------------------------------------------
+      // A. CHARGING CASE LOWER BODY (Width: 0.62, Depth: 0.26, Lower Height: 0.32)
+      // -----------------------------------------------------------------------
+      const caseW = 0.62;
+      const caseD = 0.265;
+      const caseR = 0.118;
+      const lowerH = 0.32;
+
+      const caseGroup = new THREE.Group();
+      caseGroup.name = 'ChargingCase';
+      rawRoot.add(caseGroup);
+
+      // Smooth pebble-shaped outer lower shell (lathe/extruded rounded body)
+      const lowerShellGeo = new THREE.ExtrudeGeometry(
+        createRoundedRectShape(caseW - 0.044, caseD - 0.044, caseR - 0.02),
+        {
+          depth: lowerH - 0.044,
+          bevelEnabled: true,
+          bevelSegments: 10,
+          steps: 2,
+          bevelSize: 0.022,
+          bevelThickness: 0.022,
+          curveSegments: 32
+        }
+      );
+      lowerShellGeo.rotateX(-Math.PI * 0.5);
+      const lowerShellMesh = new THREE.Mesh(lowerShellGeo, pearlMat);
+      lowerShellMesh.position.y = 0.022;
+      lowerShellMesh.castShadow = true;
+      lowerShellMesh.receiveShadow = true;
+      caseGroup.add(lowerShellMesh);
+
+      // Brushed Champagne-Gold Rim Bezel along top lip of lower case
+      const lowerGoldRim = new THREE.Mesh(
+        createHollowRimGeometry(caseW - 0.004, caseD - 0.004, caseR, 0.016, 0.014),
+        goldMat
+      );
+      lowerGoldRim.position.y = lowerH - 0.006;
+      lowerGoldRim.castShadow = true;
+      caseGroup.add(lowerGoldRim);
+
+      // Sculpted Matte-Ivory Interior Deck Plate with Recessed Earbud Wells
+      const deckShape = createRoundedRectShape(caseW - 0.032, caseD - 0.032, caseR - 0.014);
+      // Punch left and right stem well holes in the deck
+      [-1, 1].forEach((side) => {
+        const wellHole = new THREE.Path();
+        const wx = side * 0.135;
+        const wy = -0.006;
+        wellHole.absellipse(wx, wy, 0.056, 0.048, 0, Math.PI * 2, true, 0);
+        deckShape.holes.push(wellHole);
+      });
+
+      const deckGeo = new THREE.ExtrudeGeometry(deckShape, {
+        depth: 0.018,
+        bevelEnabled: true,
+        bevelSegments: 3,
+        bevelSize: 0.003,
+        bevelThickness: 0.003,
+        curveSegments: 28
+      });
+      deckGeo.rotateX(-Math.PI * 0.5);
+      const deckMesh = new THREE.Mesh(deckGeo, matteCavityMat);
+      deckMesh.position.y = lowerH - 0.012;
+      deckMesh.receiveShadow = true;
+      caseGroup.add(deckMesh);
+
+      // Deep Interior Charging Wells + Gold-Plated Pogo Charging Pins
+      [-1, 1].forEach((side) => {
+        const wellGroup = new THREE.Group();
+        wellGroup.position.set(side * 0.135, lowerH - 0.01, 0.006);
+
+        // Dark acoustic well liner cylinder
+        const wellCylinder = new THREE.Mesh(
+          new THREE.CylinderGeometry(0.054, 0.044, 0.15, 28, 1, true),
+          darkInteriorMat
+        );
+        wellCylinder.scale.set(1.12, 1.0, 0.88);
+        wellCylinder.position.y = -0.075;
+        wellGroup.add(wellCylinder);
+
+        // Well bottom floor
+        const wellFloor = new THREE.Mesh(
+          new THREE.CircleGeometry(0.044, 24).rotateX(-Math.PI * 0.5),
+          darkInteriorMat
+        );
+        wellFloor.position.y = -0.148;
+        wellGroup.add(wellFloor);
+
+        // Gold magnetic collar rim around well opening
+        const wellGoldTrim = new THREE.Mesh(
+          new THREE.TorusGeometry(0.055, 0.0032, 12, 32).rotateX(Math.PI * 0.5),
+          goldMat
+        );
+        wellGoldTrim.scale.set(1.12, 1.0, 0.88);
+        wellGoldTrim.position.y = 0.003;
+        wellGroup.add(wellGoldTrim);
+
+        // Dual Spring-Loaded Gold-Plated Pogo Charging Pins at bottom of well
+        [-0.011, 0.011].forEach((px) => {
+          const pogoPin = new THREE.Mesh(
+            new THREE.CylinderGeometry(0.0032, 0.0032, 0.018, 12),
+            polishedGoldMat
+          );
+          pogoPin.position.set(px, -0.14, 0);
+          wellGroup.add(pogoPin);
+
+          const pogoTip = new THREE.Mesh(
+            new THREE.SphereGeometry(0.0032, 10, 10),
+            polishedGoldMat
+          );
+          pogoTip.position.set(px, -0.131, 0);
+          wellGroup.add(pogoTip);
+        });
+
+        // Subtle L / R tactile dot indicator on interior deck
+        const indicatorPip = new THREE.Mesh(
+          new THREE.SphereGeometry(0.0045, 12, 12),
+          goldMat
+        );
+        indicatorPip.position.set(0, 0.004, 0.068);
+        wellGroup.add(indicatorPip);
+
+        caseGroup.add(wellGroup);
+      });
+
+      // Front Subtle Glowing Emerald LED Status Indicator
+      const ledBezel = new THREE.Mesh(
+        new THREE.TorusGeometry(0.0085, 0.0018, 10, 20),
+        goldMat
+      );
+      ledBezel.position.set(0, lowerH * 0.56, caseD * 0.5 + 0.0005);
+      caseGroup.add(ledBezel);
+
+      const ledLens = new THREE.Mesh(
+        new THREE.SphereGeometry(0.0072, 16, 16),
+        ledEmissiveMat
+      );
+      ledLens.scale.set(1.0, 1.0, 0.35);
+      ledLens.position.set(0, lowerH * 0.56, caseD * 0.5 + 0.0008);
+      caseGroup.add(ledLens);
+
+      // Rear Brushed Champagne-Gold Precision Hinge Barrel
+      const hingeGroup = new THREE.Group();
+      hingeGroup.position.set(0, lowerH + 0.004, -caseD * 0.5 - 0.003);
+      caseGroup.add(hingeGroup);
+
+      const hingeBarrel = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.014, 0.014, 0.25, 24).rotateZ(Math.PI * 0.5),
+        goldMat
+      );
+      hingeBarrel.castShadow = true;
+      hingeGroup.add(hingeBarrel);
+
+      [-0.126, 0.126].forEach((hx) => {
+        const endCap = new THREE.Mesh(
+          new THREE.SphereGeometry(0.014, 16, 14),
+          polishedGoldMat
+        );
+        endCap.position.x = hx;
+        hingeGroup.add(endCap);
+      });
+
+      // Bottom Recessed USB-C Charging Port & Gold Trim Ring
+      const usbGroup = new THREE.Group();
+      usbGroup.position.set(0, 0.001, 0);
+      usbGroup.rotation.x = Math.PI * 0.5;
+      caseGroup.add(usbGroup);
+
+      const usbPortShape = createRoundedRectShape(0.088, 0.028, 0.014);
+      const usbTrim = new THREE.Mesh(
+        new THREE.ShapeGeometry(usbPortShape),
+        goldMat
+      );
+      usbGroup.add(usbTrim);
+
+      const usbCavity = new THREE.Mesh(
+        new THREE.ShapeGeometry(createRoundedRectShape(0.076, 0.02, 0.01)),
+        darkInteriorMat
+      );
+      usbCavity.position.z = -0.0006;
+      usbGroup.add(usbCavity);
+
+      const usbTongue = new THREE.Mesh(
+        new THREE.BoxGeometry(0.056, 0.005, 0.012),
+        polishedGoldMat
+      );
+      usbTongue.position.z = -0.003;
+      usbGroup.add(usbTongue);
+
+      // -----------------------------------------------------------------------
+      // B. HINGED TOP LID (Pivoted at Rear Hinge, Open at ~102°)
+      // -----------------------------------------------------------------------
+      const lidPivot = new THREE.Group();
+      lidPivot.name = 'CaseLidPivot';
+      lidPivot.position.set(0, lowerH + 0.004, -caseD * 0.5);
+      // Open lid backward cleanly so interior and earbuds are showcased
+      lidPivot.rotation.x = -1.78;
+      caseGroup.add(lidPivot);
+
+      const lidH = 0.175;
+      const lidCenterZ = caseD * 0.5;
+
+      // Brushed gold lip frame at bottom of lid
+      const lidGoldRim = new THREE.Mesh(
+        createHollowRimGeometry(caseW - 0.004, caseD - 0.004, caseR, 0.016, 0.012),
+        goldMat
+      );
+      lidGoldRim.position.set(0, 0.002, lidCenterZ);
+      lidPivot.add(lidGoldRim);
+
+      // Glossy Pearl-Ivory Domed Upper Lid Shell
+      const lidShellGeo = new THREE.ExtrudeGeometry(
+        createRoundedRectShape(caseW - 0.044, caseD - 0.044, caseR - 0.02),
+        {
+          depth: lidH - 0.044,
+          bevelEnabled: true,
+          bevelSegments: 10,
+          steps: 2,
+          bevelSize: 0.022,
+          bevelThickness: 0.022,
+          curveSegments: 32
+        }
+      );
+      lidShellGeo.rotateX(-Math.PI * 0.5);
+      const lidShellMesh = new THREE.Mesh(lidShellGeo, pearlMat);
+      lidShellMesh.position.set(0, 0.022, lidCenterZ);
+      lidShellMesh.castShadow = true;
+      lidShellMesh.receiveShadow = true;
+      lidPivot.add(lidShellMesh);
+
+      // Inner Lid Acoustic Cushion Liner + Subtle Engraved Gold Crest
+      const innerLidLiner = new THREE.Mesh(
+        new THREE.ShapeGeometry(createRoundedRectShape(caseW - 0.056, caseD - 0.056, caseR - 0.024)).rotateX(Math.PI * 0.5),
+        matteCavityMat
+      );
+      innerLidLiner.position.set(0, 0.014, lidCenterZ);
+      lidPivot.add(innerLidLiner);
+
+      const innerLidRing = new THREE.Mesh(
+        new THREE.RingGeometry(0.028, 0.032, 32).rotateX(Math.PI * 0.5),
+        goldMat
+      );
+      innerLidRing.position.set(0, 0.0135, lidCenterZ);
+      lidPivot.add(innerLidRing);
+
+      // -----------------------------------------------------------------------
+      // C. LEFT & RIGHT WIRELESS EARBUDS (WITH IN-CASE & FLOATING POSES)
+      // -----------------------------------------------------------------------
+      const leftEarbud = buildSingleEarbud(-1, materials);
+      const rightEarbud = buildSingleEarbud(1, materials);
+
+      // Pose 1: Seated inside the case wells
+      const leftInCasePos = new THREE.Vector3(-0.155, lowerH - 0.095, -0.012);
+      const leftInCaseRot = new THREE.Euler(0.12, 0.28, -0.14);
+
+      const rightInCasePos = new THREE.Vector3(0.155, lowerH - 0.095, -0.012);
+      const rightInCaseRot = new THREE.Euler(0.12, -0.28, 0.14);
+
+      // Pose 2: Floating hero inspection showcase above/flanking the open case
+      const leftFloatPos = new THREE.Vector3(-0.22, lowerH + 0.135, 0.055);
+      const leftFloatRot = new THREE.Euler(0.26, 0.52, -0.28);
+
+      const rightFloatPos = new THREE.Vector3(0.22, lowerH + 0.135, 0.055);
+      const rightFloatRot = new THREE.Euler(0.26, -0.52, 0.28);
+
+      leftEarbud.position.copy(leftInCasePos);
+      leftEarbud.rotation.copy(leftInCaseRot);
+
+      rightEarbud.position.copy(rightInCasePos);
+      rightEarbud.rotation.copy(rightInCaseRot);
+
+      rawRoot.add(leftEarbud);
+      rawRoot.add(rightEarbud);
+
+      // Normalize to exact real-world ~6.2 cm width (0.062m) resting cleanly at y = 0
+      rawRoot.updateMatrixWorld(true);
+      const rawBox = new THREE.Box3().setFromObject(rawRoot);
+      const currentWidth = Math.max(rawBox.max.x - rawBox.min.x, 0.0001);
+      const scaleFactor = TARGET_WIDTH_METERS / currentWidth;
+
+      const productRoot = new THREE.Group();
+      productRoot.name = 'LuxuryWirelessEarbuds';
+      rawRoot.scale.setScalar(scaleFactor);
+      rawRoot.updateMatrixWorld(true);
+      const scaledBox = new THREE.Box3().setFromObject(rawRoot);
+      rawRoot.position.y = -scaledBox.min.y;
+      productRoot.add(rawRoot);
+
+      return {
+        productRoot,
+        rawRoot,
+        caseGroup,
+        lidPivot,
+        ledEmissiveMat,
+        leftEarbud,
+        rightEarbud,
+        poses: {
+          leftInCasePos,
+          leftInCaseRot,
+          rightInCasePos,
+          rightInCaseRot,
+          leftFloatPos,
+          leftFloatRot,
+          rightFloatPos,
+          rightFloatRot
+        }
+      };
+    }
+
+    // =========================================================================
+    // 5. MAIN 3D STUDIO VIEWPORT, ORBIT CONTROLS, GLB EXPORT & AR
+    // =========================================================================
+    let renderer, scene, camera, controls;
+    let earbudsSystem, contactShadow;
+    let isFloatingMode = false;
+    let modeProgress = 0; // 0 = In Case, 1 = Floating
+
+    // WebXR State
+    let xrSession = null;
+    let xrHitTestSource = null;
+    let xrHitTestSourceRequested = false;
+    let xrPlaced = false;
+
+    const reticleGroup = new THREE.Group();
+    reticleGroup.matrixAutoUpdate = false;
+    reticleGroup.visible = false;
+    const reticleRing = new THREE.Mesh(
+      new THREE.RingGeometry(0.032, 0.036, 48).rotateX(-Math.PI * 0.5),
+      new THREE.MeshBasicMaterial({ color: 0xb57a22, side: THREE.DoubleSide })
+    );
+    reticleGroup.add(reticleRing);
+
+    const btnToggleMode = document.getElementById('btn-toggle-mode');
+    const modeDot = document.getElementById('mode-dot');
+    const modeLabel = document.getElementById('mode-label');
+    const btnFullAr = document.getElementById('btn-full-ar');
+    const studioControls = document.getElementById('studio-controls');
+    const xrStatusWrap = document.getElementById('xr-status-wrap');
+    const xrStatusPill = document.getElementById('xr-status-pill');
+    const mvFallbackModal = document.getElementById('mv-fallback-modal');
+    const mvHost = document.getElementById('mv-host');
+    const btnCloseMv = document.getElementById('btn-close-mv');
+
+    // Toggle Earbuds: In Case / Floating
+    btnToggleMode.addEventListener('click', () => {
+      isFloatingMode = !isFloatingMode;
+      modeLabel.textContent = isFloatingMode ? 'Earbuds: Floating' : 'Earbuds: In Case';
+      modeDot.className = isFloatingMode
+        ? 'w-2.5 h-2.5 rounded-full bg-amber-500 shadow-[0_0_8px_rgba(245,158,11,0.85)]'
+        : 'w-2.5 h-2.5 rounded-full bg-emerald-500 shadow-[0_0_8px_rgba(16,185,129,0.75)]';
+    });
+
+    // Helper: Export Product Group to Binary .GLB Blob
+    function exportProductToGLBBlob() {
+      return new Promise((resolve, reject) => {
+        try {
+          const exporter = new GLTFExporter();
+          exporter.parse(
+            earbudsSystem.productRoot,
+            (result) => {
+              if (result instanceof ArrayBuffer) {
+                resolve(new Blob([result], { type: 'model/gltf-binary' }));
+              } else {
+                const jsonStr = JSON.stringify(result);
+                resolve(new Blob([jsonStr], { type: 'model/gltf+json' }));
+              }
+            },
+            (err) => reject(err),
+            { binary: true }
+          );
+        } catch (err) {
+          reject(err);
+        }
+      });
+    }
+
+    // Lazy-Loaded <model-viewer> Fallback for iOS Quick Look / Android Scene Viewer
+    let modelViewerLoaded = false;
+    let activeMvBlobUrl = null;
+
+    function ensureModelViewerScript() {
+      if (modelViewerLoaded || customElements.get('model-viewer')) {
+        modelViewerLoaded = true;
+        return Promise.resolve();
+      }
+      return new Promise((resolve, reject) => {
+        const script = document.createElement('script');
+        script.type = 'module';
+        script.src = 'https://unpkg.com/@google/model-viewer@3.5.0/dist/model-viewer.min.js';
+        script.onload = () => {
+          modelViewerLoaded = true;
+          resolve();
+        };
+        script.onerror = () => reject(new Error('Failed to load AR viewer module.'));
+        document.head.appendChild(script);
+      });
+    }
+
+    async function launchModelViewerARFallback() {
+      try {
+        showToast('Preparing Full-Screen AR model...');
+        await ensureModelViewerScript();
+        const glbBlob = await exportProductToGLBBlob();
+        if (activeMvBlobUrl) URL.revokeObjectURL(activeMvBlobUrl);
+        activeMvBlobUrl = URL.createObjectURL(glbBlob);
+
+        mvHost.innerHTML = '';
+        const mv = document.createElement('model-viewer');
+        mv.setAttribute('src', activeMvBlobUrl);
+        mv.setAttribute('alt', '3D Luxury Wireless Earbuds');
+        mv.setAttribute('ar', '');
+        mv.setAttribute('ar-modes', 'webxr scene-viewer quick-look');
+        mv.setAttribute('ar-scale', 'fixed');
+        mv.setAttribute('camera-controls', '');
+        mv.setAttribute('shadow-intensity', '1');
+        mv.setAttribute('exposure', '1.05');
+        mv.setAttribute('camera-orbit', '32deg 68deg 0.16m');
+        mvHost.appendChild(mv);
+
+        mvFallbackModal.classList.remove('hidden');
+
+        // Trigger native AR Quick Look / Scene Viewer once model loads
+        mv.addEventListener('load', () => {
+          if (typeof mv.activateAR === 'function') {
+            try {
+              mv.activateAR();
+            } catch (_) {}
+          }
+        }, { once: true });
+      } catch (err) {
+        console.error('ModelViewer Fallback Error:', err);
+        showToast('AR mode is unavailable on this browser.');
+      }
+    }
+
+    btnCloseMv.addEventListener('click', () => {
+      mvFallbackModal.classList.add('hidden');
+      mvHost.innerHTML = '';
+      if (activeMvBlobUrl) {
+        URL.revokeObjectURL(activeMvBlobUrl);
+        activeMvBlobUrl = null;
+      }
+      if (document.fullscreenElement && document.exitFullscreen) {
+        document.exitFullscreen().catch(() => {});
+      }
+    });
+
+    // Touch swipe rotation in WebXR AR once placed
+    let touchStartX = 0;
+    window.addEventListener('touchstart', (e) => {
+      if (xrSession && xrPlaced && e.touches.length === 1) {
+        touchStartX = e.touches[0].clientX;
+      }
+    }, { passive: true });
+
+    window.addEventListener('touchmove', (e) => {
+      if (xrSession && xrPlaced && e.touches.length === 1 && earbudsSystem) {
+        const dx = e.touches[0].clientX - touchStartX;
+        touchStartX = e.touches[0].clientX;
+        earbudsSystem.productRoot.rotation.y += dx * 0.012;
+      }
+    }, { passive: true });
+
+    // Full-Screen AR Button Handler (Native WebXR Hit-Test -> <model-viewer> Fallback)
+    btnFullAr.addEventListener('click', async () => {
+      try {
+        if (!document.fullscreenElement && document.documentElement.requestFullscreen) {
+          document.documentElement.requestFullscreen().catch(() => {});
+        }
+
+        if ('xr' in navigator && navigator.xr) {
+          const supported = await navigator.xr.isSessionSupported('immersive-ar');
+          if (supported) {
+            const session = await navigator.xr.requestSession('immersive-ar', {
+              requiredFeatures: ['hit-test'],
+              optionalFeatures: ['dom-overlay'],
+              domOverlay: { root: document.body }
+            });
+
+            xrSession = session;
+            xrPlaced = false;
+            xrHitTestSourceRequested = false;
+            xrHitTestSource = null;
+
+            scene.background = null;
+            earbudsSystem.productRoot.visible = false;
+            contactShadow.visible = false;
+            controls.enabled = false;
+            studioControls.classList.add('hidden');
+            xrStatusWrap.classList.remove('hidden');
+
+            renderer.xr.setReferenceSpaceType('local');
+            renderer.xr.setSession(session);
+
+            session.addEventListener('end', () => {
+              xrSession = null;
+              xrHitTestSource = null;
+              xrHitTestSourceRequested = false;
+              reticleGroup.visible = false;
+
+              scene.background = new THREE.Color(STUDIO_BG_HEX);
+              earbudsSystem.productRoot.position.set(0, 0, 0);
+              earbudsSystem.productRoot.rotation.set(0, 0, 0);
+              earbudsSystem.productRoot.visible = true;
+              contactShadow.position.set(0, 0.0002, 0);
+              contactShadow.visible = true;
+              controls.enabled = true;
+
+              xrStatusWrap.classList.add('hidden');
+              studioControls.classList.remove('hidden');
+            });
+            return;
+          }
+        }
+
+        await launchModelViewerARFallback();
+      } catch (_) {
+        await launchModelViewerARFallback();
+      }
+    });
+
+    // =========================================================================
+    // 6. INITIALIZE SCENE, PMREM LIGHTING, SHADOWS & ANIMATION LOOP
+    // =========================================================================
+    try {
+      scene = new THREE.Scene();
+      scene.background = new THREE.Color(STUDIO_BG_HEX);
+      scene.add(reticleGroup);
+
+      camera = new THREE.PerspectiveCamera(
+        36,
+        window.innerWidth / window.innerHeight,
+        0.002,
+        15
+      );
+      // Framed nicely for the ~6.2 cm wide x 5.5 cm tall open earbuds case
+      camera.position.set(0.088, 0.072, 0.132);
+
+      renderer = new THREE.WebGLRenderer({
+        antialias: true,
+        powerPreference: 'high-performance',
+        alpha: true
+      });
+      renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+      renderer.setSize(window.innerWidth, window.innerHeight);
+      renderer.outputColorSpace = THREE.SRGBColorSpace;
+      renderer.toneMapping = THREE.ACESFilmicToneMapping;
+      renderer.toneMappingExposure = 1.06;
+      renderer.shadowMap.enabled = true;
+      renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+      renderer.xr.enabled = true;
+      container.appendChild(renderer.domElement);
+
+      // Safe RoomEnvironment PMREM generation in try/catch for glossy pearl & gold reflections
+      try {
+        import('three/addons/environments/RoomEnvironment.js')
+          .then(({ RoomEnvironment }) => {
+            if (!renderer || !scene) return;
+            const pmrem = new THREE.PMREMGenerator(renderer);
+            const envRT = pmrem.fromScene(new RoomEnvironment(), 0.04);
+            scene.environment = envRT.texture;
+            scene.environmentIntensity = 0.65;
+            pmrem.dispose();
+          })
+          .catch(() => {});
+      } catch (_) {}
+
+      // Three-Point Studio Lighting (Guaranteed bright illumination even without PMREM)
+      const hemiLight = new THREE.HemisphereLight(0xfffcf5, 0xd8c9b4, 1.2);
+      hemiLight.position.set(0, 1, 0);
+      scene.add(hemiLight);
+
+      const keyLight = new THREE.DirectionalLight(0xfff5e4, 2.0);
+      keyLight.position.set(0.22, 0.38, 0.28);
+      keyLight.castShadow = true;
+      keyLight.shadow.mapSize.set(1024, 1024);
+      keyLight.shadow.camera.near = 0.05;
+      keyLight.shadow.camera.far = 1.2;
+      const d = 0.09;
+      keyLight.shadow.camera.left = -d;
+      keyLight.shadow.camera.right = d;
+      keyLight.shadow.camera.top = d;
+      keyLight.shadow.camera.bottom = -d;
+      keyLight.shadow.bias = -0.0003;
+      scene.add(keyLight);
+
+      const rimFillLight = new THREE.DirectionalLight(0xffe6c2, 0.85);
+      rimFillLight.position.set(-0.26, 0.2, -0.22);
+      scene.add(rimFillLight);
+
+      // Build Luxury Wireless Earbuds & Charging Case
+      earbudsSystem = buildLuxuryEarbudsSystem();
+      scene.add(earbudsSystem.productRoot);
+
+      // Grounded Contact Shadow Plane at y = 0
+      const shadowGeo = new THREE.PlaneGeometry(0.11, 0.085).rotateX(-Math.PI * 0.5);
+      const shadowMat = new THREE.MeshBasicMaterial({
+        map: createSoftContactShadowTexture(),
+        transparent: true,
+        depthWrite: false
+      });
+      contactShadow = new THREE.Mesh(shadowGeo, shadowMat);
+      contactShadow.position.y = 0.0002;
+      scene.add(contactShadow);
+
+      // Smooth 360° OrbitControls
+      controls = new OrbitControls(camera, renderer.domElement);
+      controls.target.set(0, 0.026, 0);
+      controls.enableDamping = true;
+      controls.dampingFactor = 0.065;
+      controls.enablePan = false;
+      controls.minDistance = 0.075;
+      controls.maxDistance = 0.36;
+      controls.maxPolarAngle = Math.PI * 0.495;
+      controls.update();
+
+      // WebXR Tap-to-Place Controller
+      const xrController = renderer.xr.getController(0);
+      xrController.addEventListener('select', () => {
+        if (xrSession && reticleGroup.visible) {
+          const pos = new THREE.Vector3();
+          const quat = new THREE.Quaternion();
+          const scale = new THREE.Vector3();
+          reticleGroup.matrix.decompose(pos, quat, scale);
+
+          earbudsSystem.productRoot.position.copy(pos);
+          earbudsSystem.productRoot.visible = true;
+          contactShadow.position.set(pos.x, pos.y + 0.0002, pos.z);
+          contactShadow.visible = true;
+
+          xrPlaced = true;
+          reticleGroup.visible = false;
+          xrStatusPill.textContent = 'Placed! Swipe horizontally to rotate 360°';
+          setTimeout(() => {
+            if (xrPlaced) xrStatusWrap.classList.add('hidden');
+          }, 2600);
+        }
+      });
+      scene.add(xrController);
+
+      // Smooth Interpolation for Earbuds In-Case <-> Floating Mode + Emerald LED Pulse
+      function updateEarbudsAnimation(sec) {
+        if (!earbudsSystem) return;
+        const target = isFloatingMode ? 1 : 0;
+        modeProgress += (target - modeProgress) * 0.08;
+
+        const t = modeProgress * modeProgress * (3 - 2 * modeProgress); // Smoothstep
+        const hoverY = Math.sin(sec * 2.4) * 0.014 * t;
+        const hoverRoll = Math.sin(sec * 1.8) * 0.045 * t;
+
+        const { leftEarbud, rightEarbud, poses, ledEmissiveMat } = earbudsSystem;
+
+        leftEarbud.position.lerpVectors(poses.leftInCasePos, poses.leftFloatPos, t);
+        leftEarbud.position.y += hoverY;
+        leftEarbud.rotation.set(
+          THREE.MathUtils.lerp(poses.leftInCaseRot.x, poses.leftFloatRot.x, t),
+          THREE.MathUtils.lerp(poses.leftInCaseRot.y, poses.leftFloatRot.y, t) + hoverRoll,
+          THREE.MathUtils.lerp(poses.leftInCaseRot.z, poses.leftFloatRot.z, t)
+        );
+
+        rightEarbud.position.lerpVectors(poses.rightInCasePos, poses.rightFloatPos, t);
+        rightEarbud.position.y += hoverY;
+        rightEarbud.rotation.set(
+          THREE.MathUtils.lerp(poses.rightInCaseRot.x, poses.rightFloatRot.x, t),
+          THREE.MathUtils.lerp(poses.rightInCaseRot.y, poses.rightFloatRot.y, t) - hoverRoll,
+          THREE.MathUtils.lerp(poses.rightInCaseRot.z, poses.rightFloatRot.z, t)
+        );
+
+        // Subtle emerald LED breathing pulse
+        ledEmissiveMat.emissiveIntensity = 1.9 + Math.sin(sec * 2.6) * 0.55;
+      }
+
+      renderer.setAnimationLoop((timestamp, frame) => {
+        const sec = (timestamp || performance.now()) * 0.001;
+
+        if (frame && xrSession) {
+          const refSpace = renderer.xr.getReferenceSpace();
+          const session = renderer.xr.getSession();
+
+          if (!xrHitTestSourceRequested) {
+            session.requestReferenceSpace('viewer').then((viewerSpace) => {
+              session.requestHitTestSource({ space: viewerSpace }).then((source) => {
+                xrHitTestSource = source;
+              });
+            });
+            xrHitTestSourceRequested = true;
+          }
+
+          if (xrHitTestSource && !xrPlaced) {
+            const hits = frame.getHitTestResults(xrHitTestSource);
+            if (hits.length > 0) {
+              const pose = hits[0].getPose(refSpace);
+              if (pose) {
+                reticleGroup.visible = true;
+                reticleGroup.matrix.fromArray(pose.transform.matrix);
+                xrStatusPill.textContent = 'Surface detected — Tap to place earbuds';
+              }
+            } else {
+              reticleGroup.visible = false;
+              xrStatusPill.textContent = 'Move camera slowly over a flat surface...';
+            }
+          }
+        } else {
+          controls.update();
+        }
+
+        updateEarbudsAnimation(sec);
+        renderer.render(scene, camera);
+      });
+
+      window.addEventListener('resize', () => {
+        if (!xrSession && camera && renderer) {
+          camera.aspect = window.innerWidth / window.innerHeight;
+          camera.updateProjectionMatrix();
+          renderer.setSize(window.innerWidth, window.innerHeight);
+        }
+      });
+    } catch (err) {
+      showRuntimeError(err);
+    }
+  </script>
+</body>
+</html>

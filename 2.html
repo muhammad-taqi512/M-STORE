@@ -1,0 +1,1572 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no" />
+  <title>3D Men's Luxury Bifold Wallet &amp; Full-Screen AR</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
+
+  <!-- Explicit Three.js r160 Import Map from unpkg.com -->
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "https://unpkg.com/three@0.160.0/build/three.module.js",
+        "three/addons/": "https://unpkg.com/three@0.160.0/examples/jsm/"
+      }
+    }
+  </script>
+
+  <style>
+    * {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    html,
+    body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+      background-color: #f5f1eb;
+      color: #241b13;
+      user-select: none;
+    }
+
+    #canvas-container {
+      position: fixed;
+      inset: 0;
+      width: 100vw;
+      height: 100vh;
+      z-index: 1;
+      background-color: #f5f1eb;
+    }
+
+    .glass-pill {
+      background: rgba(255, 251, 245, 0.88);
+      backdrop-filter: blur(16px);
+      -webkit-backdrop-filter: blur(16px);
+      border: 1px solid rgba(172, 129, 64, 0.34);
+      color: #261b10;
+      box-shadow: 0 12px 32px rgba(64, 42, 16, 0.13);
+      transition: transform 0.18s ease, background-color 0.18s ease, border-color 0.18s ease, box-shadow 0.18s ease;
+    }
+
+    .glass-pill:hover {
+      background: #fffdf9;
+      border-color: rgba(181, 122, 34, 0.72);
+      box-shadow: 0 14px 36px rgba(64, 42, 16, 0.19);
+      transform: translateY(-1px);
+    }
+
+    .glass-pill:active {
+      transform: scale(0.97);
+    }
+
+    .ar-primary-btn {
+      background: linear-gradient(135deg, #2b2117 0%, #17120c 100%);
+      color: #fbf6ee;
+      border: 1px solid rgba(218, 174, 96, 0.55);
+      box-shadow: 0 12px 30px rgba(34, 22, 10, 0.24);
+      transition: transform 0.18s ease, box-shadow 0.18s ease, filter 0.18s ease;
+    }
+
+    .ar-primary-btn:hover {
+      filter: brightness(1.08);
+      box-shadow: 0 15px 34px rgba(34, 22, 10, 0.32);
+      transform: translateY(-1px);
+    }
+
+    .ar-primary-btn:active {
+      transform: scale(0.97);
+    }
+
+    model-viewer {
+      width: 100%;
+      height: 100%;
+      background-color: #f5f1eb;
+      --poster-color: #f5f1eb;
+    }
+  </style>
+</head>
+<body>
+  <!-- Full-Viewport 3D Studio Canvas -->
+  <div id="canvas-container"></div>
+
+  <!-- Minimal Floating Control Dock (Bottom Center) -->
+  <div id="studio-controls" class="fixed inset-x-0 bottom-5 sm:bottom-7 z-20 flex flex-wrap items-center justify-center gap-2.5 sm:gap-3 px-4">
+    <!-- Toggle Wallet Fold State: Open / Half-Open / Closed -->
+    <button
+      type="button"
+      id="btn-toggle-mode"
+      class="glass-pill px-4 py-2.5 sm:px-5 sm:py-3 rounded-full flex items-center gap-2 text-xs sm:text-sm font-semibold tracking-tight cursor-pointer"
+      aria-label="Toggle Wallet State"
+    >
+      <span id="mode-dot" class="w-2.5 h-2.5 rounded-full bg-emerald-500 shadow-[0_0_8px_rgba(16,185,129,0.75)]"></span>
+      <span id="mode-label">Wallet: Open</span>
+    </button>
+
+    <!-- Full-Screen AR Button -->
+    <button
+      type="button"
+      id="btn-full-ar"
+      class="ar-primary-btn px-4 py-2.5 sm:px-5 sm:py-3 rounded-full flex items-center gap-2 text-xs sm:text-sm font-semibold tracking-tight cursor-pointer"
+      aria-label="Full-Screen AR"
+    >
+      <svg class="w-4 h-4 text-amber-300" fill="none" stroke="currentColor" stroke-width="2.1" viewBox="0 0 24 24" aria-hidden="true">
+        <path stroke-linecap="round" stroke-linejoin="round" d="M4 8V5a1 1 0 011-1h3M20 8V5a1 1 0 00-1-1h-3M4 16v3a1 1 0 001 1h3M20 16v3a1 1 0 01-1 1h-3M12 7l4 2.5v5L12 17l-4-2.5v-5L12 7z" />
+      </svg>
+      <span>Full-Screen AR</span>
+    </button>
+  </div>
+
+  <!-- WebXR Surface Guidance Pill -->
+  <div id="xr-status-wrap" class="fixed inset-x-0 bottom-7 z-20 hidden pointer-events-none flex justify-center px-4">
+    <div id="xr-status-pill" class="px-4 py-2.5 rounded-full bg-white/90 backdrop-blur-md border border-amber-900/20 text-xs sm:text-sm font-medium text-amber-950 shadow-lg">
+      Point camera at a flat surface &amp; tap to place wallet
+    </div>
+  </div>
+
+  <!-- Lazy-Loaded <model-viewer> Full-Screen AR Fallback Overlay (iOS Quick Look / Android Scene Viewer) -->
+  <div id="mv-fallback-modal" class="fixed inset-0 z-30 hidden bg-[#f5f1eb]">
+    <div id="mv-host" class="w-full h-full"></div>
+    <button
+      type="button"
+      id="btn-close-mv"
+      class="glass-pill fixed top-5 right-5 z-40 px-4 py-2.5 rounded-full text-xs sm:text-sm font-semibold cursor-pointer"
+    >
+      Exit AR
+    </button>
+  </div>
+
+  <!-- Non-Intrusive Toast Notification -->
+  <div id="toast-box" class="fixed top-5 left-1/2 -translate-x-1/2 z-40 hidden pointer-events-none px-4 py-2 rounded-full bg-stone-900/90 text-amber-50 text-xs font-medium shadow-lg backdrop-blur-md"></div>
+
+  <!-- Runtime Error Box (Only displayed if WebGL fails to initialize) -->
+  <div id="runtime-error-box" class="fixed inset-0 z-50 hidden items-center justify-center p-6 bg-[#f5f1eb]/95">
+    <div class="max-w-md w-full rounded-2xl bg-white border border-amber-900/20 p-6 shadow-xl text-stone-800">
+      <h2 class="text-base font-bold text-amber-950 mb-1.5">3D Viewport Notice</h2>
+      <p id="runtime-error-text" class="text-sm text-stone-600 leading-relaxed"></p>
+    </div>
+  </div>
+
+  <script type="module">
+    import * as THREE from 'three';
+    import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+    import { GLTFExporter } from 'three/addons/exporters/GLTFExporter.js';
+
+    // Exact real-world closed men's bifold wallet dimensions: 11.5 cm wide x 9.2 cm tall
+    const TARGET_CLOSED_WIDTH_METERS = 0.115;
+    const TARGET_HEIGHT_METERS = 0.092;
+    const STUDIO_BG_HEX = 0xf5f1eb;
+
+    const container = document.getElementById('canvas-container');
+    const errorBox = document.getElementById('runtime-error-box');
+    const errorText = document.getElementById('runtime-error-text');
+    const toastBox = document.getElementById('toast-box');
+
+    let toastTimer = null;
+    function showToast(message) {
+      toastBox.textContent = message;
+      toastBox.classList.remove('hidden');
+      if (toastTimer) clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => {
+        toastBox.classList.add('hidden');
+      }, 2800);
+    }
+
+    function showRuntimeError(err) {
+      console.error('3D Wallet Viewport Error:', err);
+      errorText.textContent = err && err.message ? err.message : 'Unable to initialize the 3D scene.';
+      errorBox.classList.remove('hidden');
+      errorBox.classList.add('flex');
+    }
+
+    // =========================================================================
+    // 1. PROCEDURAL 1024x1024 PBR TEXTURES (FULL-GRAIN LEATHER, CARDS, BANKNOTES)
+    // =========================================================================
+    function createPebbledLeatherTextures(options) {
+      const {
+        baseHex = '#3c2214',
+        poreHex = '#231209',
+        highlightHex = '#563420',
+        pebbleDensity = 2800,
+        pebbleRadius = 6.5,
+        roughBase = 132
+      } = options;
+
+      const size = 1024;
+      const colorCanvas = document.createElement('canvas');
+      colorCanvas.width = size;
+      colorCanvas.height = size;
+      const cCtx = colorCanvas.getContext('2d');
+
+      const bumpCanvas = document.createElement('canvas');
+      bumpCanvas.width = size;
+      bumpCanvas.height = size;
+      const bCtx = bumpCanvas.getContext('2d');
+
+      const roughCanvas = document.createElement('canvas');
+      roughCanvas.width = size;
+      roughCanvas.height = size;
+      const rCtx = roughCanvas.getContext('2d');
+
+      cCtx.fillStyle = baseHex;
+      cCtx.fillRect(0, 0, size, size);
+
+      bCtx.fillStyle = 'rgb(112, 112, 112)';
+      bCtx.fillRect(0, 0, size, size);
+
+      rCtx.fillStyle = `rgb(${roughBase}, ${roughBase}, ${roughBase})`;
+      rCtx.fillRect(0, 0, size, size);
+
+      // Subtle natural aniline dye tonal clouds
+      for (let i = 0; i < 55; i++) {
+        const x = Math.random() * size;
+        const y = Math.random() * size;
+        const rad = 70 + Math.random() * 170;
+        const grad = cCtx.createRadialGradient(x, y, 8, x, y, rad);
+        grad.addColorStop(0, i % 2 === 0 ? 'rgba(22, 10, 4, 0.14)' : 'rgba(110, 68, 38, 0.12)');
+        grad.addColorStop(1, 'rgba(0, 0, 0, 0)');
+        cCtx.fillStyle = grad;
+        cCtx.beginPath();
+        cCtx.arc(x, y, rad, 0, Math.PI * 2);
+        cCtx.fill();
+      }
+
+      // Cellular full-grain leather pebbles (with wrapped edges for seamless tiling)
+      for (let i = 0; i < pebbleDensity; i++) {
+        const cx = Math.random() * size;
+        const cy = Math.random() * size;
+        const rx = pebbleRadius * (0.68 + Math.random() * 0.65);
+        const ry = pebbleRadius * (0.64 + Math.random() * 0.62);
+        const rot = Math.random() * Math.PI;
+
+        for (let ox = -1; ox <= 1; ox++) {
+          for (let oy = -1; oy <= 1; oy++) {
+            const px = cx + ox * size;
+            const py = cy + oy * size;
+            if (px < -30 || px > size + 30 || py < -30 || py > size + 30) continue;
+
+            // Dark crease ring around pebble
+            cCtx.save();
+            cCtx.translate(px, py);
+            cCtx.rotate(rot);
+            cCtx.fillStyle = poreHex;
+            cCtx.beginPath();
+            cCtx.ellipse(0, 0, rx + 1.3, ry + 1.3, 0, 0, Math.PI * 2);
+            cCtx.fill();
+
+            // Raised pebble crown
+            const pGrad = cCtx.createRadialGradient(-rx * 0.22, -ry * 0.22, 0.5, 0, 0, Math.max(rx, ry));
+            pGrad.addColorStop(0.0, highlightHex);
+            pGrad.addColorStop(0.68, baseHex);
+            pGrad.addColorStop(1.0, poreHex);
+            cCtx.fillStyle = pGrad;
+            cCtx.beginPath();
+            cCtx.ellipse(0, 0, rx, ry, 0, 0, Math.PI * 2);
+            cCtx.fill();
+            cCtx.restore();
+
+            // Bump map pebble dome
+            bCtx.save();
+            bCtx.translate(px, py);
+            bCtx.rotate(rot);
+            const bGrad = bCtx.createRadialGradient(0, 0, 0.5, 0, 0, Math.max(rx, ry) + 1.2);
+            bGrad.addColorStop(0.0, 'rgb(225, 225, 225)');
+            bGrad.addColorStop(0.75, 'rgb(148, 148, 148)');
+            bGrad.addColorStop(1.0, 'rgb(44, 44, 44)');
+            bCtx.fillStyle = bGrad;
+            bCtx.beginPath();
+            bCtx.ellipse(0, 0, rx + 1.2, ry + 1.2, 0, 0, Math.PI * 2);
+            bCtx.fill();
+            bCtx.restore();
+
+            // Roughness variation (raised pebbles slightly smoother/shinier than creases)
+            rCtx.save();
+            rCtx.translate(px, py);
+            rCtx.rotate(rot);
+            rCtx.fillStyle = `rgb(${Math.max(40, roughBase - 32)}, ${Math.max(40, roughBase - 32)}, ${Math.max(40, roughBase - 32)})`;
+            rCtx.beginPath();
+            rCtx.ellipse(0, 0, rx * 0.88, ry * 0.88, 0, 0, Math.PI * 2);
+            rCtx.fill();
+            rCtx.restore();
+          }
+        }
+      }
+
+      // Fine organic vegetable-tanned leather micro-creases
+      cCtx.strokeStyle = 'rgba(24, 11, 5, 0.22)';
+      bCtx.strokeStyle = 'rgb(62, 62, 62)';
+      for (let c = 0; c < 48; c++) {
+        let x = Math.random() * size;
+        let y = Math.random() * size;
+        cCtx.lineWidth = 0.9 + Math.random() * 1.1;
+        bCtx.lineWidth = 1.4;
+        cCtx.beginPath();
+        bCtx.beginPath();
+        cCtx.moveTo(x, y);
+        bCtx.moveTo(x, y);
+        for (let s = 0; s < 6; s++) {
+          x += (Math.random() - 0.5) * 65;
+          y += (Math.random() - 0.5) * 65;
+          cCtx.lineTo(x, y);
+          bCtx.lineTo(x, y);
+        }
+        cCtx.stroke();
+        bCtx.stroke();
+      }
+
+      const map = new THREE.CanvasTexture(colorCanvas);
+      map.colorSpace = THREE.SRGBColorSpace;
+      map.wrapS = map.wrapT = THREE.RepeatWrapping;
+
+      const bumpMap = new THREE.CanvasTexture(bumpCanvas);
+      bumpMap.wrapS = bumpMap.wrapT = THREE.RepeatWrapping;
+
+      const roughnessMap = new THREE.CanvasTexture(roughCanvas);
+      roughnessMap.wrapS = roughnessMap.wrapT = THREE.RepeatWrapping;
+
+      return { map, bumpMap, roughnessMap };
+    }
+
+    function createLuxuryCardTexture(variant) {
+      const w = 1024;
+      const h = 640;
+      const canvas = document.createElement('canvas');
+      canvas.width = w;
+      canvas.height = h;
+      const ctx = canvas.getContext('2d');
+
+      if (variant === 'id') {
+        // Executive Frosted-Window ID / Driver Credential Card
+        const bg = ctx.createLinearGradient(0, 0, w, h);
+        bg.addColorStop(0, '#f8f5ef');
+        bg.addColorStop(0.5, '#ede7db');
+        bg.addColorStop(1, '#dfd6c5');
+        ctx.fillStyle = bg;
+        ctx.fillRect(0, 0, w, h);
+
+        // Top security header bar
+        ctx.fillStyle = '#1f2937';
+        ctx.fillRect(0, 0, w, 96);
+        ctx.fillStyle = '#d4af37';
+        ctx.fillRect(0, 96, w, 10);
+
+        ctx.fillStyle = '#f9fafb';
+        ctx.font = 'bold 34px Inter, sans-serif';
+        ctx.fillText('EXECUTIVE IDENTIFICATION', 46, 60);
+
+        ctx.fillStyle = '#d4af37';
+        ctx.font = 'bold 24px Inter, sans-serif';
+        ctx.fillText('PLATINUM ACCESS', w - 285, 58);
+
+        // Portrait frame placeholder silhouette
+        ctx.fillStyle = '#cbd5e1';
+        ctx.fillRect(48, 142, 210, 265);
+        ctx.strokeStyle = '#94a3b8';
+        ctx.lineWidth = 4;
+        ctx.strokeRect(48, 142, 210, 265);
+
+        // Stylized silhouette inside portrait box
+        ctx.fillStyle = '#475569';
+        ctx.beginPath();
+        ctx.arc(153, 232, 46, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.beginPath();
+        ctx.arc(153, 385, 86, Math.PI, Math.PI * 2);
+        ctx.fill();
+
+        // Credential fields
+        ctx.fillStyle = '#1e293b';
+        ctx.font = 'bold 34px Inter, sans-serif';
+        ctx.fillText('ALEXANDER VANCE', 300, 188);
+
+        ctx.fillStyle = '#64748b';
+        ctx.font = '600 22px Inter, sans-serif';
+        ctx.fillText('ID NO: 8492-0194-7731', 300, 236);
+        ctx.fillText('ISSUED: 04 / 2025   EXP: 04 / 2030', 300, 280);
+        ctx.fillText('CLASS: GLOBAL EXECUTIVE', 300, 324);
+
+        // Holographic gold seal
+        const sealGrad = ctx.createRadialGradient(875, 255, 8, 875, 255, 62);
+        sealGrad.addColorStop(0, '#fef08a');
+        sealGrad.addColorStop(0.5, '#d4af37');
+        sealGrad.addColorStop(1, '#92400e');
+        ctx.fillStyle = sealGrad;
+        ctx.beginPath();
+        ctx.arc(875, 255, 58, 0, Math.PI * 2);
+        ctx.fill();
+
+        // Signature strip & barcode at bottom
+        ctx.fillStyle = '#ffffff';
+        ctx.fillRect(48, 445, 540, 74);
+        ctx.strokeStyle = '#9ca3af';
+        ctx.strokeRect(48, 445, 540, 74);
+        ctx.fillStyle = '#1e293b';
+        ctx.font = 'italic 36px Georgia, serif';
+        ctx.fillText('Alexander Vance', 74, 494);
+
+        // Barcode stripes
+        ctx.fillStyle = '#111827';
+        for (let bx = 635; bx < 960; bx += 9) {
+          const bw = (bx * 7) % 5 + 2;
+          ctx.fillRect(bx, 448, bw, 70);
+        }
+      } else {
+        // Metallic Credit / Reserve Cards (Obsidian Black, Brushed Gold, Deep Navy)
+        const palettes = {
+          black: ['#17161a', '#0c0b0e', '#d9b45b'],
+          gold: ['#cfa54a', '#9e7726', '#1c150a'],
+          navy: ['#17253b', '#0d1524', '#cbd5e1']
+        };
+        const [c1, c2, accent] = palettes[variant] || palettes.black;
+        const grad = ctx.createLinearGradient(0, 0, w, h);
+        grad.addColorStop(0, c1);
+        grad.addColorStop(1, c2);
+        ctx.fillStyle = grad;
+        ctx.fillRect(0, 0, w, h);
+
+        // Subtle guilloche wave lines
+        ctx.strokeStyle = variant === 'gold' ? 'rgba(255,255,255,0.16)' : 'rgba(217, 180, 91, 0.14)';
+        ctx.lineWidth = 2;
+        for (let i = 0; i < 18; i++) {
+          ctx.beginPath();
+          for (let x = 0; x <= w; x += 24) {
+            const y = 110 + i * 26 + Math.sin(x * 0.012 + i * 0.4) * 18;
+            if (x === 0) ctx.moveTo(x, y);
+            else ctx.lineTo(x, y);
+          }
+          ctx.stroke();
+        }
+
+        // Top metallic header text visible when peeking out of leather card slots!
+        ctx.fillStyle = accent;
+        ctx.font = 'bold 34px Inter, sans-serif';
+        ctx.fillText(
+          variant === 'black' ? 'CENTURION RESERVE' : variant === 'gold' ? 'SOVEREIGN GOLD' : 'PRIVATE BANKING',
+          56,
+          72
+        );
+
+        // Contactless wave icon top-right
+        ctx.strokeStyle = accent;
+        ctx.lineWidth = 4;
+        for (let r = 12; r <= 30; r += 9) {
+          ctx.beginPath();
+          ctx.arc(w - 86, 62, r, -Math.PI * 0.35, Math.PI * 0.35);
+          ctx.stroke();
+        }
+
+        // EMV Gold Chip
+        ctx.fillStyle = '#e7c56e';
+        ctx.fillRect(68, 215, 118, 92);
+        ctx.strokeStyle = '#7c5d18';
+        ctx.lineWidth = 3;
+        ctx.strokeRect(68, 215, 118, 92);
+
+        // Embossed card number & holder name
+        ctx.fillStyle = accent;
+        ctx.font = '600 40px monospace';
+        ctx.fillText('4532  8910  4402  9184', 68, 415);
+        ctx.font = '600 28px Inter, sans-serif';
+        ctx.fillText('A. VANCE', 68, 540);
+      }
+
+      const tex = new THREE.CanvasTexture(canvas);
+      tex.colorSpace = THREE.SRGBColorSpace;
+      return tex;
+    }
+
+    function createBanknoteTexture() {
+      const w = 1024;
+      const h = 440;
+      const canvas = document.createElement('canvas');
+      canvas.width = w;
+      canvas.height = h;
+      const ctx = canvas.getContext('2d');
+
+      // Cotton-linen banknote paper base
+      ctx.fillStyle = '#e3e7dc';
+      ctx.fillRect(0, 0, w, h);
+
+      // Fine red & blue security silk fibers embedded in banknote paper
+      for (let i = 0; i < 240; i++) {
+        ctx.strokeStyle = i % 2 === 0 ? 'rgba(180, 45, 55, 0.35)' : 'rgba(40, 75, 150, 0.35)';
+        ctx.lineWidth = 1.4;
+        const x = Math.random() * w;
+        const y = Math.random() * h;
+        ctx.beginPath();
+        ctx.moveTo(x, y);
+        ctx.lineTo(x + (Math.random() - 0.5) * 18, y + (Math.random() - 0.5) * 18);
+        ctx.stroke();
+      }
+
+      // Outer engraved intaglio green border frame
+      ctx.strokeStyle = '#2c4a36';
+      ctx.lineWidth = 16;
+      ctx.strokeRect(24, 24, w - 48, h - 48);
+
+      ctx.strokeStyle = '#476e53';
+      ctx.lineWidth = 4;
+      ctx.strokeRect(38, 38, w - 76, h - 76);
+
+      // Intricate Guilloche Rosette Medallion in center
+      ctx.save();
+      ctx.translate(w * 0.5, h * 0.5);
+      ctx.strokeStyle = 'rgba(44, 74, 54, 0.26)';
+      ctx.lineWidth = 2;
+      for (let a = 0; a < Math.PI * 2; a += Math.PI / 18) {
+        ctx.save();
+        ctx.rotate(a);
+        ctx.beginPath();
+        ctx.ellipse(0, 0, 145, 52, 0, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.restore();
+      }
+      ctx.restore();
+
+      // Corner "100" numerals (prominent at top edge when tucked inside billfold pocket!)
+      ctx.fillStyle = '#233d2c';
+      ctx.font = 'bold 54px Georgia, serif';
+      ctx.fillText('100', 62, 102);
+      ctx.fillText('100', w - 172, 102);
+      ctx.fillText('100', 62, h - 56);
+      ctx.fillText('100', w - 172, h - 56);
+
+      // Top Federal/Reserve Banner & Serial Numbers
+      ctx.textAlign = 'center';
+      ctx.font = 'bold 26px Georgia, serif';
+      ctx.fillText('RESERVE BANKNOTE  •  ONE HUNDRED', w * 0.5, 86);
+
+      ctx.fillStyle = '#2f6f44';
+      ctx.font = 'bold 24px monospace';
+      ctx.fillText('LB 84920174 A', 290, 144);
+      ctx.fillText('LB 84920174 A', w - 290, 325);
+
+      // Treasury Gold/Emerald Seal
+      ctx.fillStyle = 'rgba(202, 158, 62, 0.35)';
+      ctx.beginPath();
+      ctx.arc(w - 280, 210, 46, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.strokeStyle = '#8b691c';
+      ctx.lineWidth = 3;
+      ctx.stroke();
+
+      const tex = new THREE.CanvasTexture(canvas);
+      tex.colorSpace = THREE.SRGBColorSpace;
+      return tex;
+    }
+
+    function createSoftContactShadowTexture() {
+      const size = 512;
+      const canvas = document.createElement('canvas');
+      canvas.width = size;
+      canvas.height = size;
+      const ctx = canvas.getContext('2d');
+
+      ctx.clearRect(0, 0, size, size);
+      ctx.save();
+      ctx.scale(1.38, 0.72);
+      const cx = (size * 0.5) / 1.38;
+      const cy = (size * 0.5) / 0.72;
+      const grad = ctx.createRadialGradient(cx, cy, 16, cx, cy, size * 0.34);
+      grad.addColorStop(0.0, 'rgba(38, 22, 10, 0.38)');
+      grad.addColorStop(0.45, 'rgba(38, 22, 10, 0.18)');
+      grad.addColorStop(0.8, 'rgba(38, 22, 10, 0.04)');
+      grad.addColorStop(1.0, 'rgba(38, 22, 10, 0.0)');
+      ctx.fillStyle = grad;
+      ctx.beginPath();
+      ctx.arc(cx, cy, size * 0.34, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+
+      const tex = new THREE.CanvasTexture(canvas);
+      tex.colorSpace = THREE.SRGBColorSpace;
+      return tex;
+    }
+
+    // =========================================================================
+    // 2. HELPER: ROUNDED RECTANGLE SHAPE & INSTANCED SADDLE STITCHING
+    // =========================================================================
+    function createRoundedRectShape(width, height, radius) {
+      const shape = new THREE.Shape();
+      const x = -width * 0.5;
+      const y = -height * 0.5;
+      const r = Math.min(radius, width * 0.45, height * 0.45);
+
+      shape.moveTo(x + r, y);
+      shape.lineTo(x + width - r, y);
+      shape.quadraticCurveTo(x + width, y, x + width, y + r);
+      shape.lineTo(x + width, y + height - r);
+      shape.quadraticCurveTo(x + width, y + height, x + width - r, y + height);
+      shape.lineTo(x + r, y + height);
+      shape.quadraticCurveTo(x, y + height, x, y + height - r);
+      shape.lineTo(x, y + r);
+      shape.quadraticCurveTo(x, y, x + r, y);
+      return shape;
+    }
+
+    function createInstancedSaddleStitching(points2D, zOffset, stitchMat, options = {}) {
+      const { spacing = 0.019, stitchLen = 0.0115, stitchRadius = 0.00145, tiltAngle = 0.24 } = options;
+      const curve = new THREE.CatmullRomCurve3(
+        points2D.map((p) => new THREE.Vector3(p.x, p.y, zOffset)),
+        false
+      );
+      const totalLen = curve.getLength();
+      const count = Math.max(4, Math.floor(totalLen / spacing));
+
+      const stitchGeo = new THREE.CapsuleGeometry(stitchRadius, stitchLen, 4, 8);
+      stitchGeo.rotateZ(Math.PI * 0.5);
+
+      const instanced = new THREE.InstancedMesh(stitchGeo, stitchMat, count);
+      const dummy = new THREE.Object3D();
+
+      for (let i = 0; i < count; i++) {
+        const t = (i + 0.5) / count;
+        const pos = curve.getPointAt(t);
+        const tangent = curve.getTangentAt(t);
+        const angle = Math.atan2(tangent.y, tangent.x) + tiltAngle;
+
+        dummy.position.copy(pos);
+        dummy.rotation.set(0, 0, angle);
+        dummy.updateMatrix();
+        instanced.setMatrixAt(i, dummy.matrix);
+      }
+      instanced.instanceMatrix.needsUpdate = true;
+      return instanced;
+    }
+
+    // =========================================================================
+    // 3. BUILD ULTRA-REALISTIC 3D MEN'S LUXURY BIFOLD LEATHER WALLET
+    // =========================================================================
+    function buildMensBifoldWalletSystem() {
+      const rawRoot = new THREE.Group();
+      rawRoot.name = 'MensLuxuryBifoldWalletRaw';
+
+      // Procedural 1024x1024 PBR Materials
+      const exteriorLeatherTex = createPebbledLeatherTextures({
+        baseHex: '#3d2213',
+        poreHex: '#211007',
+        highlightHex: '#593621',
+        pebbleDensity: 3100,
+        pebbleRadius: 6.2,
+        roughBase: 126
+      });
+
+      const interiorTanTex = createPebbledLeatherTextures({
+        baseHex: '#9a5f32',
+        poreHex: '#6d3f1d',
+        highlightHex: '#b87846',
+        pebbleDensity: 2400,
+        pebbleRadius: 4.5,
+        roughBase: 142
+      });
+
+      const exteriorLeatherMat = new THREE.MeshPhysicalMaterial({
+        map: exteriorLeatherTex.map,
+        bumpMap: exteriorLeatherTex.bumpMap,
+        bumpScale: 0.0022,
+        roughnessMap: exteriorLeatherTex.roughnessMap,
+        color: 0xffffff,
+        roughness: 0.54,
+        metalness: 0.03,
+        clearcoat: 0.18,
+        clearcoatRoughness: 0.42
+      });
+
+      const interiorTanMat = new THREE.MeshPhysicalMaterial({
+        map: interiorTanTex.map,
+        bumpMap: interiorTanTex.bumpMap,
+        bumpScale: 0.0014,
+        roughnessMap: interiorTanTex.roughnessMap,
+        color: 0xffffff,
+        roughness: 0.62,
+        metalness: 0.02,
+        clearcoat: 0.12,
+        clearcoatRoughness: 0.48
+      });
+
+      const burnishedEdgeMat = new THREE.MeshStandardMaterial({
+        color: 0x1e0e06,
+        roughness: 0.28,
+        metalness: 0.05
+      });
+
+      const creamStitchMat = new THREE.MeshStandardMaterial({
+        color: 0xe6cfa4,
+        roughness: 0.68,
+        metalness: 0.04
+      });
+
+      const antiqueBrassMat = new THREE.MeshStandardMaterial({
+        color: 0xdfb660,
+        roughness: 0.22,
+        metalness: 0.94
+      });
+
+      const frostedWindowMat = new THREE.MeshPhysicalMaterial({
+        color: 0xf4f7fa,
+        roughness: 0.24,
+        metalness: 0.0,
+        transparent: true,
+        opacity: 0.46,
+        clearcoat: 0.85,
+        clearcoatRoughness: 0.15
+      });
+
+      const cardBlackMat = new THREE.MeshStandardMaterial({
+        map: createLuxuryCardTexture('black'),
+        roughness: 0.22,
+        metalness: 0.35
+      });
+      const cardGoldMat = new THREE.MeshStandardMaterial({
+        map: createLuxuryCardTexture('gold'),
+        roughness: 0.24,
+        metalness: 0.72
+      });
+      const cardNavyMat = new THREE.MeshStandardMaterial({
+        map: createLuxuryCardTexture('navy'),
+        roughness: 0.26,
+        metalness: 0.28
+      });
+      const idCardMat = new THREE.MeshStandardMaterial({
+        map: createLuxuryCardTexture('id'),
+        roughness: 0.2,
+        metalness: 0.08
+      });
+      const banknoteMat = new THREE.MeshStandardMaterial({
+        map: createBanknoteTexture(),
+        roughness: 0.82,
+        metalness: 0.0,
+        side: THREE.DoubleSide
+      });
+
+      // Wallet geometric proportions (in model units: 1 panel width = 1.08, height = 0.92)
+      const panelW = 1.08;
+      const panelH = 0.92;
+      const cornerR = 0.068;
+      const outerThick = 0.018;
+      const spineGap = 0.055; // half-spine width on each side
+
+      // -----------------------------------------------------------------------
+      // A. CENTRAL ARTICULATED LEATHER SPINE HINGE (Standing upright, bottom y = 0)
+      // -----------------------------------------------------------------------
+      const walletRoot = new THREE.Group();
+      walletRoot.name = 'ArticulatedBifoldWallet';
+      walletRoot.position.set(0, panelH * 0.5, 0);
+      rawRoot.add(walletRoot);
+
+      // Flexible creased leather spine core bridging left & right halves
+      const spineCoreGeo = new THREE.CylinderGeometry(0.036, 0.036, panelH - 0.01, 24, 1, false, Math.PI * 0.5, Math.PI);
+      const spineCore = new THREE.Mesh(spineCoreGeo, exteriorLeatherMat);
+      spineCore.position.set(0, 0, -0.018);
+      spineCore.castShadow = true;
+      spineCore.receiveShadow = true;
+      walletRoot.add(spineCore);
+
+      // Interior tan leather spine crease lining
+      const innerSpineGeo = new THREE.CylinderGeometry(0.024, 0.024, panelH - 0.025, 20, 1, false, Math.PI * 0.5, Math.PI);
+      const innerSpine = new THREE.Mesh(innerSpineGeo, interiorTanMat);
+      innerSpine.position.set(0, 0, -0.006);
+      walletRoot.add(innerSpine);
+
+      // Top & bottom perimeter stitch loops across the central spine hinge
+      [-panelH * 0.5 + 0.024, panelH * 0.5 - 0.024].forEach((sy) => {
+        const spineStitchPts = [
+          new THREE.Vector2(-spineGap, sy),
+          new THREE.Vector2(0, sy),
+          new THREE.Vector2(spineGap, sy)
+        ];
+        walletRoot.add(createInstancedSaddleStitching(spineStitchPts, -0.053, creamStitchMat, { spacing: 0.018 }));
+      });
+
+      // Helper to build one half-shell (side = -1 for Left Wing, side = +1 for Right Wing)
+      function buildWalletWing(side) {
+        const pivot = new THREE.Group();
+        pivot.name = side < 0 ? 'LeftWingPivot' : 'RightWingPivot';
+        pivot.position.set(side * spineGap, 0, -0.016);
+        walletRoot.add(pivot);
+
+        const wingCenterX = side * (panelW * 0.5);
+
+        // 1. Exterior Full-Grain Espresso Calfskin Shell (with bevel + burnished edge paint)
+        const outerShape = createRoundedRectShape(panelW, panelH, cornerR);
+        const outerGeo = new THREE.ExtrudeGeometry(outerShape, {
+          depth: outerThick,
+          bevelEnabled: true,
+          bevelThickness: 0.004,
+          bevelSize: 0.004,
+          bevelSegments: 3,
+          curveSegments: 16
+        });
+        // Normalize UVs on extruded leather panel so pebbled grain scales cleanly
+        const posAttr = outerGeo.attributes.position;
+        const uvAttr = outerGeo.attributes.uv;
+        for (let i = 0; i < posAttr.count; i++) {
+          uvAttr.setXY(i, posAttr.getX(i) * 1.35 + 0.5, posAttr.getY(i) * 1.35 + 0.5);
+        }
+
+        const outerPanel = new THREE.Mesh(outerGeo, [exteriorLeatherMat, burnishedEdgeMat]);
+        outerPanel.position.set(wingCenterX, 0, -outerThick);
+        outerPanel.castShadow = true;
+        outerPanel.receiveShadow = true;
+        pivot.add(outerPanel);
+
+        // Exterior contrast cream saddle stitching around top, outer edge, and bottom
+        const inset = 0.024;
+        const hw = panelW * 0.5 - inset;
+        const hh = panelH * 0.5 - inset;
+        const extStitchPts =
+          side < 0
+            ? [
+                new THREE.Vector2(wingCenterX + hw + inset, hh),
+                new THREE.Vector2(wingCenterX - hw, hh),
+                new THREE.Vector2(wingCenterX - hw, -hh),
+                new THREE.Vector2(wingCenterX + hw + inset, -hh)
+              ]
+            : [
+                new THREE.Vector2(wingCenterX - hw - inset, hh),
+                new THREE.Vector2(wingCenterX + hw, hh),
+                new THREE.Vector2(wingCenterX + hw, -hh),
+                new THREE.Vector2(wingCenterX - hw - inset, -hh)
+              ];
+        pivot.add(createInstancedSaddleStitching(extStitchPts, -outerThick - 0.0042, creamStitchMat));
+
+        // 2. Signature Brushed Antique-Brass Corner Emblem Plaque on Right Exterior Bottom Corner
+        if (side > 0) {
+          const badgeGroup = new THREE.Group();
+          badgeGroup.position.set(wingCenterX + panelW * 0.5 - 0.145, -panelH * 0.5 + 0.088, -outerThick - 0.0055);
+          pivot.add(badgeGroup);
+
+          const badgePlate = new THREE.Mesh(
+            new THREE.BoxGeometry(0.175, 0.044, 0.007),
+            antiqueBrassMat
+          );
+          badgePlate.castShadow = true;
+          badgeGroup.add(badgePlate);
+
+          // Engraved bezel border & central geometric crest emblem
+          const badgeFrame = new THREE.Mesh(
+            new THREE.BoxGeometry(0.162, 0.033, 0.0085),
+            burnishedEdgeMat
+          );
+          badgeGroup.add(badgeFrame);
+
+          const crestDiamond = new THREE.Mesh(
+            new THREE.BoxGeometry(0.022, 0.022, 0.011).rotateZ(Math.PI * 0.25),
+            antiqueBrassMat
+          );
+          badgeGroup.add(crestDiamond);
+        }
+
+        // 3. Interior Smooth Tan Calfskin Lining Base + Hidden Slip Pocket Layer
+        const innerBaseShape = createRoundedRectShape(panelW - 0.024, panelH - 0.024, cornerR * 0.85);
+        const innerBaseGeo = new THREE.ExtrudeGeometry(innerBaseShape, {
+          depth: 0.008,
+          bevelEnabled: false,
+          curveSegments: 14
+        });
+        const innerBaseMesh = new THREE.Mesh(innerBaseGeo, interiorTanMat);
+        innerBaseMesh.position.set(wingCenterX, 0, 0.001);
+        innerBaseMesh.receiveShadow = true;
+        pivot.add(innerBaseMesh);
+
+        // Hidden side-entry slip pocket panel on both wings
+        const slipShape = createRoundedRectShape(panelW - 0.048, panelH - 0.044, cornerR * 0.75);
+        const slipGeo = new THREE.ExtrudeGeometry(slipShape, {
+          depth: 0.007,
+          bevelEnabled: true,
+          bevelThickness: 0.0015,
+          bevelSize: 0.0015,
+          bevelSegments: 2
+        });
+        const slipMesh = new THREE.Mesh(slipGeo, [interiorTanMat, burnishedEdgeMat]);
+        slipMesh.position.set(wingCenterX, 0, 0.009);
+        slipMesh.receiveShadow = true;
+        pivot.add(slipMesh);
+
+        // 4. INTERIOR POCKETS:
+        //    - Left Wing (side < 0): 2 Card Slots + Frosted Clear-Window Executive ID Holder at Bottom
+        //    - Right Wing (side > 0): 3 Tiered Credit Card Slots with Thumb Notches & Stacked Cards
+        const slotW = panelW - 0.095;
+        const slotH = 0.255;
+
+        if (side > 0) {
+          // 3 Tiered Credit Card Slots on Right Wing
+          const slotYPositions = [0.225, 0.015, -0.195];
+          const cardMats = [cardBlackMat, cardGoldMat, cardNavyMat];
+
+          slotYPositions.forEach((sy, idx) => {
+            const zLayer = 0.018 + idx * 0.0095;
+
+            // Tucked Luxury Credit Card peeking 0.055 units above each leather slot lip
+            const cardW = slotW - 0.048;
+            const cardH = 0.245;
+            const cardShape = createRoundedRectShape(cardW, cardH, 0.022);
+            const cardGeo = new THREE.ExtrudeGeometry(cardShape, {
+              depth: 0.0032,
+              bevelEnabled: false
+            });
+            // Map UVs cleanly across card face
+            const cPos = cardGeo.attributes.position;
+            const cUv = cardGeo.attributes.uv;
+            for (let i = 0; i < cPos.count; i++) {
+              cUv.setXY(i, (cPos.getX(i) + cardW * 0.5) / cardW, (cPos.getY(i) + cardH * 0.5) / cardH);
+            }
+            const cardMesh = new THREE.Mesh(cardGeo, cardMats[idx]);
+            cardMesh.position.set(wingCenterX, sy + 0.052, zLayer - 0.002);
+            cardMesh.castShadow = true;
+            pivot.add(cardMesh);
+
+            // Leather Card Pocket with signature curved thumb-scoop cutout along top edge
+            const pocketShape = new THREE.Shape();
+            const px = -slotW * 0.5;
+            const py = -slotH * 0.5;
+            const r = 0.026;
+            const notchW = 0.14;
+            const notchDepth = 0.026;
+
+            pocketShape.moveTo(px + r, py);
+            pocketShape.lineTo(px + slotW - r, py);
+            pocketShape.quadraticCurveTo(px + slotW, py, px + slotW, py + r);
+            pocketShape.lineTo(px + slotW, py + slotH - r);
+            pocketShape.quadraticCurveTo(px + slotW, py + slotH, px + slotW - r, py + slotH);
+            pocketShape.lineTo(notchW, py + slotH);
+            pocketShape.quadraticCurveTo(0, py + slotH - notchDepth * 1.6, -notchW, py + slotH);
+            pocketShape.lineTo(px + r, py + slotH);
+            pocketShape.quadraticCurveTo(px, py + slotH, px, py + slotH - r);
+            pocketShape.lineTo(px, py + r);
+            pocketShape.quadraticCurveTo(px, py, px + r, py);
+
+            const pocketGeo = new THREE.ExtrudeGeometry(pocketShape, {
+              depth: 0.006,
+              bevelEnabled: true,
+              bevelThickness: 0.0012,
+              bevelSize: 0.0012,
+              bevelSegments: 2
+            });
+            const pocketMesh = new THREE.Mesh(pocketGeo, [interiorTanMat, burnishedEdgeMat]);
+            pocketMesh.position.set(wingCenterX, sy, zLayer + 0.002);
+            pocketMesh.castShadow = true;
+            pocketMesh.receiveShadow = true;
+            pivot.add(pocketMesh);
+
+            // Fine cream saddle stitch along top lip of each card slot
+            const lipPts = [
+              new THREE.Vector2(wingCenterX - slotW * 0.5 + 0.02, sy + slotH * 0.5 - 0.016),
+              new THREE.Vector2(wingCenterX - notchW, sy + slotH * 0.5 - 0.016),
+              new THREE.Vector2(wingCenterX, sy + slotH * 0.5 - notchDepth - 0.012),
+              new THREE.Vector2(wingCenterX + notchW, sy + slotH * 0.5 - 0.016),
+              new THREE.Vector2(wingCenterX + slotW * 0.5 - 0.02, sy + slotH * 0.5 - 0.016)
+            ];
+            pivot.add(createInstancedSaddleStitching(lipPts, zLayer + 0.0092, creamStitchMat, {
+              spacing: 0.017,
+              stitchLen: 0.01,
+              stitchRadius: 0.0011
+            }));
+          });
+        } else {
+          // Left Wing: 2 Upper Card Slots + Frosted-Window ID Holder Frame below
+          const upperSlots = [
+            { y: 0.245, mat: cardGoldMat, z: 0.018 },
+            { y: 0.075, mat: cardBlackMat, z: 0.027 }
+          ];
+
+          upperSlots.forEach((slot) => {
+            const cardW = slotW - 0.048;
+            const cardH = 0.21;
+            const cardShape = createRoundedRectShape(cardW, cardH, 0.02);
+            const cardGeo = new THREE.ExtrudeGeometry(cardShape, { depth: 0.003, bevelEnabled: false });
+            const cPos = cardGeo.attributes.position;
+            const cUv = cardGeo.attributes.uv;
+            for (let i = 0; i < cPos.count; i++) {
+              cUv.setXY(i, (cPos.getX(i) + cardW * 0.5) / cardW, (cPos.getY(i) + cardH * 0.5) / cardH);
+            }
+            const cardMesh = new THREE.Mesh(cardGeo, slot.mat);
+            cardMesh.position.set(wingCenterX, slot.y + 0.045, slot.z - 0.002);
+            pivot.add(cardMesh);
+
+            const pShape = createRoundedRectShape(slotW, 0.20, 0.024);
+            const pGeo = new THREE.ExtrudeGeometry(pShape, {
+              depth: 0.0055,
+              bevelEnabled: true,
+              bevelThickness: 0.001,
+              bevelSize: 0.001,
+              bevelSegments: 2
+            });
+            const pMesh = new THREE.Mesh(pGeo, [interiorTanMat, burnishedEdgeMat]);
+            pMesh.position.set(wingCenterX, slot.y, slot.z + 0.002);
+            pMesh.castShadow = true;
+            pivot.add(pMesh);
+
+            const topLip = [
+              new THREE.Vector2(wingCenterX - slotW * 0.5 + 0.02, slot.y + 0.086),
+              new THREE.Vector2(wingCenterX + slotW * 0.5 - 0.02, slot.y + 0.086)
+            ];
+            pivot.add(createInstancedSaddleStitching(topLip, slot.z + 0.0085, creamStitchMat, {
+              spacing: 0.017,
+              stitchLen: 0.01,
+              stitchRadius: 0.0011
+            }));
+          });
+
+          // Clear Frosted-Window ID Slot on Lower Left Wing with Executive ID Card inside
+          const idY = -0.185;
+          const idFrameW = slotW;
+          const idFrameH = 0.44;
+          const winW = idFrameW - 0.13;
+          const winH = idFrameH - 0.12;
+          const idZ = 0.036;
+
+          // Sample Executive ID Card seated inside the window
+          const idCardW = winW + 0.03;
+          const idCardH = winH + 0.03;
+          const idCardGeo = new THREE.PlaneGeometry(idCardW, idCardH);
+          const idCardMesh = new THREE.Mesh(idCardGeo, idCardMat);
+          idCardMesh.position.set(wingCenterX, idY, idZ + 0.001);
+          pivot.add(idCardMesh);
+
+          // Frosted translucent protective vinyl window
+          const windowPane = new THREE.Mesh(new THREE.PlaneGeometry(winW + 0.01, winH + 0.01), frostedWindowMat);
+          windowPane.position.set(wingCenterX, idY, idZ + 0.003);
+          pivot.add(windowPane);
+
+          // Tan calfskin ID window bezel frame with cutout hole
+          const frameShape = createRoundedRectShape(idFrameW, idFrameH, 0.028);
+          const holePath = new THREE.Path();
+          const hx = -winW * 0.5;
+          const hy = -winH * 0.5;
+          const hr = 0.022;
+          holePath.moveTo(hx + hr, hy);
+          holePath.lineTo(hx + winW - hr, hy);
+          holePath.quadraticCurveTo(hx + winW, hy, hx + winW, hy + hr);
+          holePath.lineTo(hx + winW, hy + winH - hr);
+          holePath.quadraticCurveTo(hx + winW, hy + winH, hx + winW - hr, hy + winH);
+          holePath.lineTo(hx + hr, hy + winH);
+          holePath.quadraticCurveTo(hx, hy + winH, hx, hy + winH - hr);
+          holePath.lineTo(hx, hy + hr);
+          holePath.quadraticCurveTo(hx, hy, hx + hr, hy);
+          frameShape.holes.push(holePath);
+
+          const frameGeo = new THREE.ExtrudeGeometry(frameShape, {
+            depth: 0.006,
+            bevelEnabled: true,
+            bevelThickness: 0.0012,
+            bevelSize: 0.0012,
+            bevelSegments: 2
+          });
+          const frameMesh = new THREE.Mesh(frameGeo, [interiorTanMat, burnishedEdgeMat]);
+          frameMesh.position.set(wingCenterX, idY, idZ + 0.0035);
+          frameMesh.castShadow = true;
+          pivot.add(frameMesh);
+
+          // Fine perimeter stitching around the ID window cutout
+          const winStitchPts = [
+            new THREE.Vector2(wingCenterX - winW * 0.5 - 0.018, idY - winH * 0.5 - 0.018),
+            new THREE.Vector2(wingCenterX + winW * 0.5 + 0.018, idY - winH * 0.5 - 0.018),
+            new THREE.Vector2(wingCenterX + winW * 0.5 + 0.018, idY + winH * 0.5 + 0.018),
+            new THREE.Vector2(wingCenterX - winW * 0.5 - 0.018, idY + winH * 0.5 + 0.018),
+            new THREE.Vector2(wingCenterX - winW * 0.5 - 0.018, idY - winH * 0.5 - 0.018)
+          ];
+          pivot.add(createInstancedSaddleStitching(winStitchPts, idZ + 0.0108, creamStitchMat, {
+            spacing: 0.017,
+            stitchLen: 0.01,
+            stitchRadius: 0.0011
+          }));
+        }
+
+        // 5. TUCKED CRISP BANKNOTES PEEKING OUT OF TOP BILLFOLD COMPARTMENT
+        //    Each wing carries half of a stacked 3-bill currency bundle that bends naturally with the wallet!
+        const billCount = 3;
+        for (let b = 0; b < billCount; b++) {
+          const billW = panelW - 0.05;
+          const billH = 0.78;
+          const billGeo = new THREE.PlaneGeometry(billW, billH, 16, 12);
+          // Adjust UVs so left wing renders left half of banknote [0..0.48] and right wing renders [0.52..1.0]
+          const bUv = billGeo.attributes.uv;
+          const uMin = side < 0 ? 0.02 : 0.52;
+          const uMax = side < 0 ? 0.48 : 0.98;
+          for (let i = 0; i < bUv.count; i++) {
+            const u = bUv.getX(i);
+            bUv.setX(i, uMin + u * (uMax - uMin));
+          }
+
+          // Subtle natural paper curl at the top edge peeking above the leather wallet rim
+          const bPos = billGeo.attributes.position;
+          for (let i = 0; i < bPos.count; i++) {
+            const py = bPos.getY(i);
+            if (py > 0.25) {
+              const t = (py - 0.25) / (billH * 0.5 - 0.25);
+              bPos.setZ(i, Math.sin(t * Math.PI * 0.6) * (0.012 + b * 0.004));
+            }
+          }
+          billGeo.computeVertexNormals();
+
+          const billMesh = new THREE.Mesh(billGeo, banknoteMat);
+          billMesh.position.set(
+            wingCenterX - side * 0.012,
+            0.135 - b * 0.008,
+            -0.002 - b * 0.0038
+          );
+          billMesh.castShadow = true;
+          pivot.add(billMesh);
+        }
+
+        return pivot;
+      }
+
+      const leftWingPivot = buildWalletWing(-1);
+      const rightWingPivot = buildWalletWing(1);
+
+      // Articulated Fold Angles (radians around Y axis) for Open / Half-Open / Closed
+      // Open: 135° display angle (each wing folded forward by 22.5° from flat 180°)
+      // Half-Open: 75° natural hand-held angle (each wing folded forward by 52.5°)
+      // Closed: 12° realistic full-grain leather bifold rest (each wing folded forward by 84°)
+      const foldPresets = {
+        open: {
+          leftRotY: 0.39,
+          rightRotY: -0.39,
+          walletRotY: 0.0
+        },
+        half: {
+          leftRotY: 0.92,
+          rightRotY: -0.92,
+          walletRotY: -0.18
+        },
+        closed: {
+          leftRotY: 1.46,
+          rightRotY: -1.46,
+          walletRotY: -0.42
+        }
+      };
+
+      // Initialize in Open display state
+      leftWingPivot.rotation.y = foldPresets.open.leftRotY;
+      rightWingPivot.rotation.y = foldPresets.open.rightRotY;
+
+      // Normalize to exact real-world closed size (11.5 cm wide x 9.2 cm tall) resting cleanly at y = 0
+      const scaleFactor = TARGET_HEIGHT_METERS / panelH;
+      const productRoot = new THREE.Group();
+      productRoot.name = 'MensLuxuryBifoldWallet';
+
+      rawRoot.scale.setScalar(scaleFactor);
+      rawRoot.updateMatrixWorld(true);
+      const scaledBox = new THREE.Box3().setFromObject(rawRoot);
+      rawRoot.position.y = -scaledBox.min.y;
+      productRoot.add(rawRoot);
+
+      return {
+        productRoot,
+        rawRoot,
+        walletRoot,
+        leftWingPivot,
+        rightWingPivot,
+        foldPresets
+      };
+    }
+
+    // =========================================================================
+    // 4. MAIN 3D STUDIO VIEWPORT, ORBIT CONTROLS, GLB EXPORT & AR
+    // =========================================================================
+    let renderer, scene, camera, controls;
+    let walletSystem, contactShadow;
+
+    const WALLET_MODES = ['open', 'half', 'closed'];
+    let currentModeIndex = 0;
+
+    // WebXR State
+    let xrSession = null;
+    let xrHitTestSource = null;
+    let xrHitTestSourceRequested = false;
+    let xrPlaced = false;
+
+    const reticleGroup = new THREE.Group();
+    reticleGroup.matrixAutoUpdate = false;
+    reticleGroup.visible = false;
+    const reticleRing = new THREE.Mesh(
+      new THREE.RingGeometry(0.055, 0.062, 48).rotateX(-Math.PI * 0.5),
+      new THREE.MeshBasicMaterial({ color: 0xb57a22, side: THREE.DoubleSide })
+    );
+    reticleGroup.add(reticleRing);
+
+    const btnToggleMode = document.getElementById('btn-toggle-mode');
+    const modeDot = document.getElementById('mode-dot');
+    const modeLabel = document.getElementById('mode-label');
+    const btnFullAr = document.getElementById('btn-full-ar');
+    const studioControls = document.getElementById('studio-controls');
+    const xrStatusWrap = document.getElementById('xr-status-wrap');
+    const xrStatusPill = document.getElementById('xr-status-pill');
+    const mvFallbackModal = document.getElementById('mv-fallback-modal');
+    const mvHost = document.getElementById('mv-host');
+    const btnCloseMv = document.getElementById('btn-close-mv');
+
+    // Cycle Wallet Fold State: Open -> Half-Open -> Closed
+    btnToggleMode.addEventListener('click', () => {
+      currentModeIndex = (currentModeIndex + 1) % WALLET_MODES.length;
+      const mode = WALLET_MODES[currentModeIndex];
+
+      if (mode === 'open') {
+        modeLabel.textContent = 'Wallet: Open';
+        modeDot.className = 'w-2.5 h-2.5 rounded-full bg-emerald-500 shadow-[0_0_8px_rgba(16,185,129,0.75)]';
+      } else if (mode === 'half') {
+        modeLabel.textContent = 'Wallet: Half-Open';
+        modeDot.className = 'w-2.5 h-2.5 rounded-full bg-amber-500 shadow-[0_0_8px_rgba(245,158,11,0.85)]';
+      } else {
+        modeLabel.textContent = 'Wallet: Closed';
+        modeDot.className = 'w-2.5 h-2.5 rounded-full bg-stone-600 shadow-[0_0_8px_rgba(87,83,78,0.75)]';
+      }
+    });
+
+    // Helper: Export Product Group to Binary .GLB Blob
+    function exportProductToGLBBlob() {
+      return new Promise((resolve, reject) => {
+        try {
+          const exporter = new GLTFExporter();
+          exporter.parse(
+            walletSystem.productRoot,
+            (result) => {
+              if (result instanceof ArrayBuffer) {
+                resolve(new Blob([result], { type: 'model/gltf-binary' }));
+              } else {
+                const jsonStr = JSON.stringify(result);
+                resolve(new Blob([jsonStr], { type: 'model/gltf+json' }));
+              }
+            },
+            (err) => reject(err),
+            { binary: true }
+          );
+        } catch (err) {
+          reject(err);
+        }
+      });
+    }
+
+    // Lazy-Loaded <model-viewer> Fallback for iOS Quick Look / Android Scene Viewer
+    let modelViewerLoaded = false;
+    let activeMvBlobUrl = null;
+
+    function ensureModelViewerScript() {
+      if (modelViewerLoaded || customElements.get('model-viewer')) {
+        modelViewerLoaded = true;
+        return Promise.resolve();
+      }
+      return new Promise((resolve, reject) => {
+        const script = document.createElement('script');
+        script.type = 'module';
+        script.src = 'https://unpkg.com/@google/model-viewer@3.5.0/dist/model-viewer.min.js';
+        script.onload = () => {
+          modelViewerLoaded = true;
+          resolve();
+        };
+        script.onerror = () => reject(new Error('Failed to load AR viewer module.'));
+        document.head.appendChild(script);
+      });
+    }
+
+    async function launchModelViewerARFallback() {
+      try {
+        showToast('Preparing Full-Screen AR model...');
+        await ensureModelViewerScript();
+        const glbBlob = await exportProductToGLBBlob();
+        if (activeMvBlobUrl) URL.revokeObjectURL(activeMvBlobUrl);
+        activeMvBlobUrl = URL.createObjectURL(glbBlob);
+
+        mvHost.innerHTML = '';
+        const mv = document.createElement('model-viewer');
+        mv.setAttribute('src', activeMvBlobUrl);
+        mv.setAttribute('alt', "3D Men's Luxury Bifold Wallet");
+        mv.setAttribute('ar', '');
+        mv.setAttribute('ar-modes', 'webxr scene-viewer quick-look');
+        mv.setAttribute('ar-scale', 'fixed');
+        mv.setAttribute('camera-controls', '');
+        mv.setAttribute('shadow-intensity', '1');
+        mv.setAttribute('exposure', '1.05');
+        mv.setAttribute('camera-orbit', '18deg 72deg 0.34m');
+        mvHost.appendChild(mv);
+
+        mvFallbackModal.classList.remove('hidden');
+
+        mv.addEventListener('load', () => {
+          if (typeof mv.activateAR === 'function') {
+            try {
+              mv.activateAR();
+            } catch (_) {}
+          }
+        }, { once: true });
+      } catch (err) {
+        console.error('ModelViewer Fallback Error:', err);
+        showToast('AR mode is unavailable on this browser.');
+      }
+    }
+
+    btnCloseMv.addEventListener('click', () => {
+      mvFallbackModal.classList.add('hidden');
+      mvHost.innerHTML = '';
+      if (activeMvBlobUrl) {
+        URL.revokeObjectURL(activeMvBlobUrl);
+        activeMvBlobUrl = null;
+      }
+      if (document.fullscreenElement && document.exitFullscreen) {
+        document.exitFullscreen().catch(() => {});
+      }
+    });
+
+    // Touch swipe rotation in WebXR AR once placed
+    let touchStartX = 0;
+    window.addEventListener('touchstart', (e) => {
+      if (xrSession && xrPlaced && e.touches.length === 1) {
+        touchStartX = e.touches[0].clientX;
+      }
+    }, { passive: true });
+
+    window.addEventListener('touchmove', (e) => {
+      if (xrSession && xrPlaced && e.touches.length === 1 && walletSystem) {
+        const dx = e.touches[0].clientX - touchStartX;
+        touchStartX = e.touches[0].clientX;
+        walletSystem.productRoot.rotation.y += dx * 0.012;
+      }
+    }, { passive: true });
+
+    // Full-Screen AR Button Handler (Native WebXR Hit-Test -> <model-viewer> Fallback)
+    btnFullAr.addEventListener('click', async () => {
+      try {
+        if (!document.fullscreenElement && document.documentElement.requestFullscreen) {
+          document.documentElement.requestFullscreen().catch(() => {});
+        }
+
+        if ('xr' in navigator && navigator.xr) {
+          const supported = await navigator.xr.isSessionSupported('immersive-ar');
+          if (supported) {
+            const session = await navigator.xr.requestSession('immersive-ar', {
+              requiredFeatures: ['hit-test'],
+              optionalFeatures: ['dom-overlay'],
+              domOverlay: { root: document.body }
+            });
+
+            xrSession = session;
+            xrPlaced = false;
+            xrHitTestSourceRequested = false;
+            xrHitTestSource = null;
+
+            scene.background = null;
+            walletSystem.productRoot.visible = false;
+            contactShadow.visible = false;
+            controls.enabled = false;
+            studioControls.classList.add('hidden');
+            xrStatusWrap.classList.remove('hidden');
+
+            renderer.xr.setReferenceSpaceType('local');
+            renderer.xr.setSession(session);
+
+            session.addEventListener('end', () => {
+              xrSession = null;
+              xrHitTestSource = null;
+              xrHitTestSourceRequested = false;
+              reticleGroup.visible = false;
+
+              scene.background = new THREE.Color(STUDIO_BG_HEX);
+              walletSystem.productRoot.position.set(0, 0, 0);
+              walletSystem.productRoot.rotation.set(0, 0, 0);
+              walletSystem.productRoot.visible = true;
+              contactShadow.position.set(0, 0.0002, 0);
+              contactShadow.visible = true;
+              controls.enabled = true;
+
+              xrStatusWrap.classList.add('hidden');
+              studioControls.classList.remove('hidden');
+            });
+            return;
+          }
+        }
+
+        await launchModelViewerARFallback();
+      } catch (_) {
+        await launchModelViewerARFallback();
+      }
+    });
+
+    // =========================================================================
+    // 5. INITIALIZE SCENE, PMREM LIGHTING, SHADOWS & ANIMATION LOOP
+    // =========================================================================
+    try {
+      scene = new THREE.Scene();
+      scene.background = new THREE.Color(STUDIO_BG_HEX);
+      scene.add(reticleGroup);
+
+      camera = new THREE.PerspectiveCamera(
+        35,
+        window.innerWidth / window.innerHeight,
+        0.002,
+        15
+      );
+      // Hero three-quarter view showcasing interior card slots, ID window, banknotes & pebbled leather
+      camera.position.set(0.085, 0.135, 0.305);
+
+      renderer = new THREE.WebGLRenderer({
+        antialias: true,
+        powerPreference: 'high-performance',
+        alpha: true
+      });
+      renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+      renderer.setSize(window.innerWidth, window.innerHeight);
+      renderer.outputColorSpace = THREE.SRGBColorSpace;
+      renderer.toneMapping = THREE.ACESFilmicToneMapping;
+      renderer.toneMappingExposure = 1.08;
+      renderer.shadowMap.enabled = true;
+      renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+      renderer.xr.enabled = true;
+      container.appendChild(renderer.domElement);
+
+      // Safe RoomEnvironment PMREM generation in try/catch for leather clearcoat & antique brass reflections
+      try {
+        import('three/addons/environments/RoomEnvironment.js')
+          .then(({ RoomEnvironment }) => {
+            if (!renderer || !scene) return;
+            const pmrem = new THREE.PMREMGenerator(renderer);
+            const envRT = pmrem.fromScene(new RoomEnvironment(), 0.04);
+            scene.environment = envRT.texture;
+            scene.environmentIntensity = 0.68;
+            pmrem.dispose();
+          })
+          .catch(() => {});
+      } catch (_) {}
+
+      // Three-Point Studio Lighting (Guaranteed bright illumination even without PMREM)
+      const hemiLight = new THREE.HemisphereLight(0xfffdf8, 0xd8c9b4, 1.3);
+      hemiLight.position.set(0, 1, 0);
+      scene.add(hemiLight);
+
+      const keyLight = new THREE.DirectionalLight(0xfff6e8, 2.05);
+      keyLight.position.set(0.26, 0.44, 0.36);
+      keyLight.castShadow = true;
+      keyLight.shadow.mapSize.set(1024, 1024);
+      keyLight.shadow.camera.near = 0.05;
+      keyLight.shadow.camera.far = 1.4;
+      const d = 0.16;
+      keyLight.shadow.camera.left = -d;
+      keyLight.shadow.camera.right = d;
+      keyLight.shadow.camera.top = d;
+      keyLight.shadow.camera.bottom = -d;
+      keyLight.shadow.bias = -0.0003;
+      scene.add(keyLight);
+
+      const rimFillLight = new THREE.DirectionalLight(0xffe7c4, 0.92);
+      rimFillLight.position.set(-0.32, 0.24, -0.26);
+      scene.add(rimFillLight);
+
+      // Build Men's Luxury Bifold Wallet
+      walletSystem = buildMensBifoldWalletSystem();
+      scene.add(walletSystem.productRoot);
+
+      // Grounded Contact Shadow Plane at y = 0
+      const shadowGeo = new THREE.PlaneGeometry(0.24, 0.14).rotateX(-Math.PI * 0.5);
+      const shadowMat = new THREE.MeshBasicMaterial({
+        map: createSoftContactShadowTexture(),
+        transparent: true,
+        depthWrite: false
+      });
+      contactShadow = new THREE.Mesh(shadowGeo, shadowMat);
+      contactShadow.position.y = 0.0002;
+      scene.add(contactShadow);
+
+      // Smooth 360° OrbitControls
+      controls = new OrbitControls(camera, renderer.domElement);
+      controls.target.set(0, 0.046, 0.01);
+      controls.enableDamping = true;
+      controls.dampingFactor = 0.065;
+      controls.enablePan = false;
+      controls.minDistance = 0.12;
+      controls.maxDistance = 0.58;
+      controls.maxPolarAngle = Math.PI * 0.495;
+      controls.update();
+
+      // WebXR Tap-to-Place Controller
+      const xrController = renderer.xr.getController(0);
+      xrController.addEventListener('select', () => {
+        if (xrSession && reticleGroup.visible) {
+          const pos = new THREE.Vector3();
+          const quat = new THREE.Quaternion();
+          const scale = new THREE.Vector3();
+          reticleGroup.matrix.decompose(pos, quat, scale);
+
+          walletSystem.productRoot.position.copy(pos);
+          walletSystem.productRoot.visible = true;
+          contactShadow.position.set(pos.x, pos.y + 0.0002, pos.z);
+          contactShadow.visible = true;
+
+          xrPlaced = true;
+          reticleGroup.visible = false;
+          xrStatusPill.textContent = 'Placed! Swipe horizontally to rotate 360°';
+          setTimeout(() => {
+            if (xrPlaced) xrStatusWrap.classList.add('hidden');
+          }, 2600);
+        }
+      });
+      scene.add(xrController);
+
+      // Smooth Articulated Spine Hinge Animation (Open / Half-Open / Closed)
+      function updateWalletFoldAnimation() {
+        if (!walletSystem) return;
+        const activeMode = WALLET_MODES[currentModeIndex];
+        const preset = walletSystem.foldPresets[activeMode];
+
+        walletSystem.leftWingPivot.rotation.y += (preset.leftRotY - walletSystem.leftWingPivot.rotation.y) * 0.11;
+        walletSystem.rightWingPivot.rotation.y += (preset.rightRotY - walletSystem.rightWingPivot.rotation.y) * 0.11;
+        walletSystem.walletRoot.rotation.y += (preset.walletRotY - walletSystem.walletRoot.rotation.y) * 0.11;
+      }
+
+      renderer.setAnimationLoop((timestamp, frame) => {
+        if (frame && xrSession) {
+          const refSpace = renderer.xr.getReferenceSpace();
+          const session = renderer.xr.getSession();
+
+          if (!xrHitTestSourceRequested) {
+            session.requestReferenceSpace('viewer').then((viewerSpace) => {
+              session.requestHitTestSource({ space: viewerSpace }).then((source) => {
+                xrHitTestSource = source;
+              });
+            });
+            xrHitTestSourceRequested = true;
+          }
+
+          if (xrHitTestSource && !xrPlaced) {
+            const hits = frame.getHitTestResults(xrHitTestSource);
+            if (hits.length > 0) {
+              const pose = hits[0].getPose(refSpace);
+              if (pose) {
+                reticleGroup.visible = true;
+                reticleGroup.matrix.fromArray(pose.transform.matrix);
+                xrStatusPill.textContent = 'Surface detected — Tap to place wallet';
+              }
+            } else {
+              reticleGroup.visible = false;
+              xrStatusPill.textContent = 'Move camera slowly over a flat surface...';
+            }
+          }
+        } else {
+          controls.update();
+        }
+
+        updateWalletFoldAnimation();
+        renderer.render(scene, camera);
+      });
+
+      window.addEventListener('resize', () => {
+        if (!xrSession && camera && renderer) {
+          camera.aspect = window.innerWidth / window.innerHeight;
+          camera.updateProjectionMatrix();
+          renderer.setSize(window.innerWidth, window.innerHeight);
+        }
+      });
+    } catch (err) {
+      showRuntimeError(err);
+    }
+  </script>
+</body>
+</html>
